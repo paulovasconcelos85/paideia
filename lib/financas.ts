@@ -551,6 +551,38 @@ export function rendasPrevistas(rendas: Renda[], competencia: string): { renda: 
   })
 }
 
+/**
+ * O ciclo que um mês paga: do dia em que cai o salário (no mês anterior) até a véspera do próximo.
+ * Com salário no dia 26, dezembro vai de 26/nov a 25/dez: a renda e as contas que ela paga na mesma tela.
+ * Sem salário depois da virada, o ciclo é o próprio mês do calendário.
+ */
+export interface Ciclo {
+  mes: string // YYYY-MM-01, o mês que o ciclo paga
+  inicio: string // YYYY-MM-DD, inclusive
+  fim: string // YYYY-MM-DD, exclusive (o próximo pagamento)
+  dia: number | null // dia do salário que abre o ciclo
+}
+
+export function diaDoSalario(rendas: Renda[]): number | null {
+  const principal = rendas
+    .filter(r => r.ativo && r.frequencia === 'mensal' && (r.dia_recebimento ?? 0) >= DIA_VIRADA)
+    .sort((a, b) => Number(b.valor) - Number(a.valor))[0]
+  return principal?.dia_recebimento ?? null
+}
+
+export function cicloDoMes(rendas: Renda[], mes: string): Ciclo {
+  const dia = diaDoSalario(rendas)
+  if (!dia) return { mes, inicio: mes, fim: somarMeses(mes, 1), dia: null }
+  return { mes, inicio: diaNoMes(somarMeses(mes, -1), dia), fim: diaNoMes(mes, dia), dia }
+}
+
+/** O ciclo em que hoje está: depois do salário, já é o mês seguinte. */
+export function mesDoCicloAtual(rendas: Renda[], hoje = hojeISO()): string {
+  const mes = `${hoje.slice(0, 7)}-01`
+  const dia = diaDoSalario(rendas)
+  return dia && hoje >= diaNoMes(mes, dia) ? somarMeses(mes, 1) : mes
+}
+
 const conta = (r: Pick<Receita, 'tipo'>) => r.tipo !== 'saldo'
 
 /** Renda de um mês: o que entrou de fato, se já houver registro; senão, a previsão. O saldo na conta não conta. */

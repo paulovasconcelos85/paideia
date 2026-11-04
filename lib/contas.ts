@@ -1,6 +1,6 @@
 import {
   dataNaCompetencia, diaNoMes, dizimoDoMes, faturaPagaNoMes, ocorreNoMes, rendaDoMes, rotuloParcela, somarMeses, vencimentoFatura,
-  type Aporte, type Cartao, type Despesa, type DizimoDevolvido, type FaturaPaga, type Lancamento, type Plano, type Receita, type Renda,
+  type Aporte, type Cartao, type Ciclo, type Despesa, type DizimoDevolvido, type FaturaPaga, type Lancamento, type Plano, type Receita, type Renda,
 } from './financas'
 
 /**
@@ -86,6 +86,38 @@ export function montarContas(e: Entrada): Conta[] {
   ].sort((a, b) => (a.vencimento ?? '9999').localeCompare(b.vencimento ?? '9999') || b.valor - a.valor)
 
   return [...montarDizimos(e), ...contas]
+}
+
+/**
+ * As contas de um ciclo de salário (ex.: 26/nov a 25/dez): as do mês que vencem antes do próximo salário
+ * e as do mês anterior que vencem depois do salário que abre o ciclo. Dízimo e aportes são do mês.
+ */
+export function montarCiclo(e: Omit<Entrada, 'mes' | 'faturaAnterior'> & {
+  ciclo: Ciclo
+  faturaRetrasada: Lancamento[] // linhas de cartão de dois meses antes (faturas que vencem no mês anterior)
+}): Conta[] {
+  const { ciclo, lancamentos, atrasados, verAtrasos, faturaRetrasada } = e
+  const anterior = somarMeses(ciclo.mes, -1)
+  const doMes = lancamentos.filter(l => l.competencia.slice(0, 10) === ciclo.mes)
+  const doAnterior = lancamentos.filter(l => l.competencia.slice(0, 10) === anterior)
+  // O que ficou em aberto antes do ciclo começar
+  const emAberto = verAtrasos
+    ? [...atrasados, ...doAnterior.filter(l => !l.cartao_id && !l.pago && vencimentoDe(l) < ciclo.inicio)]
+    : []
+
+  const atuais = montarContas({
+    ...e, mes: ciclo.mes, lancamentos: doMes, atrasados: emAberto,
+    faturaAnterior: doAnterior.filter(l => l.cartao_id),
+  }).filter(c => c.tipo === 'dizimo' || c.tipo === 'aporte' || c.atrasada || !c.vencimento || c.vencimento < ciclo.fim)
+
+  const herdadas = montarContas({
+    ...e, mes: anterior, lancamentos: doAnterior, atrasados: [], faturaAnterior: faturaRetrasada,
+    verAtrasos: false, dizimoDesde: null, planos: [],
+  }).filter(c => (c.tipo === 'conta' || c.tipo === 'fatura') && !!c.vencimento && c.vencimento >= ciclo.inicio)
+
+  const contas = [...atuais.filter(c => c.tipo !== 'dizimo'), ...herdadas]
+    .sort((a, b) => (a.vencimento ?? '9999').localeCompare(b.vencimento ?? '9999') || b.valor - a.valor)
+  return [...atuais.filter(c => c.tipo === 'dizimo'), ...contas]
 }
 
 function montarFaturas({ mes, lancamentos, cartoes, despesas, faturasPagas, faturaAnterior }: Entrada): Conta[] {

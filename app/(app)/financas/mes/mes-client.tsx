@@ -8,10 +8,10 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import {
-  CATEGORIAS_DESPESA, espelharLancamento, formatBRL, hojeISO, lancamentoEssencial, nomeMes, rendaDoMes,
-  type Aporte, type Cartao, type Despesa, type DizimoDevolvido, type FaturaPaga, type Lancamento, type Plano, type Receita, type Renda,
+  CATEGORIAS_DESPESA, espelharLancamento, formatBRL, formatDiaMes, hojeISO, lancamentoEssencial, nomeMes, rendaDoMes,
+  type Aporte, type Cartao, type Ciclo, type Despesa, type DizimoDevolvido, type FaturaPaga, type Lancamento, type Plano, type Receita, type Renda,
 } from '@/lib/financas'
-import { montarContas, type Conta } from '@/lib/contas'
+import { montarCiclo, type Conta } from '@/lib/contas'
 import { abrirWhatsApp, compartilharArquivo, gerarExcel, gerarPdf, type MesParaExportar } from '@/lib/exportar-mes'
 import LancamentoSheet from '../_components/lancamento-sheet'
 import ContasLista from './contas-lista'
@@ -27,6 +27,7 @@ interface Props {
   familiaId: string
   userId: string
   competencia: string
+  ciclo: Ciclo // do salário que paga o mês até a véspera do próximo
   tetos: Record<string, number>
   lancamentos: Lancamento[]
   cartoes: Cartao[]
@@ -37,7 +38,7 @@ interface Props {
   renda: number
   cartaoInicial: string | null // vindo do Orçamento: abre a fatura daquele cartão
   faturasPagas: FaturaPaga[]
-  faturaAnterior: Lancamento[]
+  faturaRetrasada: Lancamento[]
   atrasados: Lancamento[]
   rendas: Renda[]
   receitas: Receita[] // entradas que pagam este mês
@@ -52,9 +53,12 @@ function mesVizinho(competencia: string, delta: number) {
   return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}`
 }
 
+const hojeISODe = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
 export default function MesClient({
-  familiaId, userId, competencia, tetos: tetosIniciais, lancamentos: iniciais, cartoes, despesas, plano, renda, cartaoInicial,
-  faturasPagas: faturasIniciais, faturaAnterior: anteriorInicial, atrasados: atrasadosIniciais,
+  familiaId, userId, competencia, ciclo, tetos: tetosIniciais, lancamentos: iniciais, cartoes, despesas, plano, renda, cartaoInicial,
+  faturasPagas: faturasIniciais, faturaRetrasada: retrasadaInicial, atrasados: atrasadosIniciais,
   rendas, receitas: receitasIniciais, dizimoDesde, dizimos: dizimosIniciais, verAtrasos, planos, aportes: aportesIniciais,
 }: Props) {
   const router = useRouter()
@@ -80,7 +84,16 @@ export default function MesClient({
 
   const lancamentos = useMemo(() => brutos.map(l => espelharLancamento(l, despesas)), [brutos, despesas])
   const atrasados = useMemo(() => atrasadosBrutos.map(l => espelharLancamento(l, despesas)), [atrasadosBrutos, despesas])
-  const faturaAnterior = useMemo(() => anteriorInicial.map(l => espelharLancamento(l, despesas)), [anteriorInicial, despesas])
+  const faturaRetrasada = useMemo(() => retrasadaInicial.map(l => espelharLancamento(l, despesas)), [retrasadaInicial, despesas])
+  // O ciclo traz os lançamentos do mês e do anterior; os gastos por categoria olham só o mês
+  const mesAnterior = mesVizinho(competencia, -1) + '-01'
+  const doCiclo = (l: Lancamento) => [competencia, mesAnterior].includes(l.competencia.slice(0, 10))
+  const doMes = useMemo(() => lancamentos.filter(l => l.competencia.slice(0, 10) === competencia), [lancamentos, competencia])
+  const vespera = new Date(`${ciclo.fim}T12:00:00`)
+  vespera.setDate(vespera.getDate() - 1)
+  // Conta do cadastro vinda do mês anterior (vence depois do salário) fica registrada no mês dela
+  const competenciaDe = (c: Conta) => (c.vencimento ? `${c.vencimento.slice(0, 7)}-01` : competencia)
+  const periodo = `${formatDiaMes(ciclo.inicio)} a ${formatDiaMes(hojeISODe(vespera))}`
 
   const [ocupadas, setOcupadas] = useState<Set<string>>(new Set())
   const [abertas, setAbertas] = useState<Set<string>>(new Set(cartaoInicial ? [`f-${cartaoInicial}`] : []))
@@ -92,8 +105,8 @@ export default function MesClient({
   const [dizimoAberto, setDizimoAberto] = useState<Conta | null>(null)
 
   const hoje = hojeISO()
-  const contas = montarContas({
-    mes: competencia, lancamentos, atrasados, cartoes, despesas, faturasPagas, faturaAnterior,
+  const contas = montarCiclo({
+    ciclo, lancamentos, atrasados, cartoes, despesas, faturasPagas, faturaRetrasada,
     rendas, receitas, dizimos, dizimoDesde, verAtrasos, planos, aportes,
   })
   const entradas = montarEntradas(rendas, receitas, competencia)
@@ -120,7 +133,7 @@ export default function MesClient({
 
   const trocarLancamento = (l: Lancamento) => {
     const t = (x: Lancamento) => (x.id === l.id ? l : x)
-    setLancamentos(prev => (prev.some(x => x.id === l.id) ? prev.map(t) : l.competencia === competencia ? [l, ...prev] : prev))
+    setLancamentos(prev => (prev.some(x => x.id === l.id) ? prev.map(t) : doCiclo(l) ? [l, ...prev] : prev))
     setAtrasados(prev => prev.map(t))
   }
 
@@ -129,7 +142,7 @@ export default function MesClient({
     const d = c.despesa!
     const venc = c.vencimento ?? competencia
     const { data, error } = await supabase.from('fin_lancamentos').insert({
-      familia_id: familiaId, user_id: userId, data: venc, vencimento: venc, competencia,
+      familia_id: familiaId, user_id: userId, data: venc, vencimento: venc, competencia: competenciaDe(c),
       descricao: d.descricao, categoria: d.categoria, cartao_id: null, origem: 'fixo', despesa_id: d.id, ...campos,
     }).select().single()
     if (error || !data) return alert('Não foi possível salvar. Tente de novo.')
@@ -269,11 +282,11 @@ export default function MesClient({
 
   // ── Gastos por categoria (o que foi consumido no mês, inclusive no cartão)
 
-  const gasto = lancamentos.reduce((a, l) => a + Number(l.valor), 0)
-  const naoEssencial = lancamentos.filter(l => !lancamentoEssencial(l)).reduce((a, l) => a + Number(l.valor), 0)
+  const gasto = doMes.reduce((a, l) => a + Number(l.valor), 0)
+  const naoEssencial = doMes.filter(l => !lancamentoEssencial(l)).reduce((a, l) => a + Number(l.valor), 0)
   const porCategoria = Object.keys(CATEGORIAS_DESPESA)
     .map(cat => {
-      const itens = lancamentos.filter(l => l.categoria === cat)
+      const itens = doMes.filter(l => l.categoria === cat)
       return { cat, itens, total: itens.reduce((a, l) => a + Number(l.valor), 0), teto: Number(tetos[cat]) || 0 }
     })
     .filter(g => g.itens.length > 0 || g.teto > 0)
@@ -281,7 +294,7 @@ export default function MesClient({
 
   function aoSalvarGasto(l: Lancamento) {
     trocarLancamento(l)
-    setLancamentos(prev => prev.filter(x => x.competencia === competencia)) // foi para a fatura seguinte
+    setLancamentos(prev => prev.filter(doCiclo)) // foi para a fatura seguinte
     setEditando(null)
     refresh()
   }
@@ -293,7 +306,10 @@ export default function MesClient({
         <Link href={`/financas/mes?mes=${mesVizinho(competencia, -1)}`} className="-ml-2 p-2 text-muted-foreground hover:text-foreground" aria-label="Mês anterior">
           <ChevronLeft className="h-5 w-5" />
         </Link>
-        <h2 className="font-semibold">{nomeMes(competencia)}</h2>
+        <div className="text-center">
+          <h2 className="font-semibold">{nomeMes(competencia)}</h2>
+          {ciclo.dia && <p className="text-xs text-muted-foreground">{periodo} · do salário ao próximo</p>}
+        </div>
         <Link href={`/financas/mes?mes=${mesVizinho(competencia, 1)}`} className="-mr-2 p-2 text-muted-foreground hover:text-foreground" aria-label="Próximo mês">
           <ChevronRight className="h-5 w-5" />
         </Link>
@@ -303,7 +319,7 @@ export default function MesClient({
       <div className="space-y-3 rounded-xl border border-border bg-card p-4">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-xs text-muted-foreground">Contas do mês</p>
+            <p className="text-xs text-muted-foreground">{ciclo.dia ? 'Contas do ciclo' : 'Contas do mês'}</p>
             <p className="text-3xl font-semibold tabular-nums">{formatBRL(total)}</p>
           </div>
           {rendaMes > 0 && (
@@ -480,7 +496,7 @@ export default function MesClient({
           userId={userId}
           onSaved={mes => {
             setSheet(null)
-            if (mes === competencia) refresh()
+            if (mes === competencia || mes === mesAnterior) refresh()
             else router.push(`/financas/mes?mes=${mes.slice(0, 7)}`)
           }}
           onClose={() => setSheet(null)}
@@ -490,7 +506,7 @@ export default function MesClient({
         <ContaSheet
           familiaId={familiaId}
           userId={userId}
-          competencia={contaAberta.lancamento?.competencia ?? competencia}
+          competencia={contaAberta.lancamento?.competencia ?? competenciaDe(contaAberta)}
           conta={contaAberta}
           onSaved={l => { trocarLancamento(l); setContaAberta(null) }}
           onDeleted={id => {
@@ -529,7 +545,7 @@ export default function MesClient({
           plano={plano}
           renda={renda}
           onImported={novos => {
-            setLancamentos(prev => [...novos.filter(l => l.competencia === competencia), ...prev])
+            setLancamentos(prev => [...novos.filter(doCiclo), ...prev])
             setSheet(null)
             refresh()
           }}

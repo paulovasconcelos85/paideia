@@ -1,7 +1,7 @@
 import { createClient, getUser } from '@/lib/supabase/server'
 import { obterFamilia } from '@/lib/familia'
 import {
-  competenciaISO, planoPrincipal, rendaMensal, somarMeses,
+  cicloDoMes, mesDoCicloAtual, planoPrincipal, rendaMensal, somarMeses,
   type Aporte, type Cartao, type Despesa, type DizimoDevolvido, type FaturaPaga, type Lancamento, type Plano, type Receita, type Renda,
 } from '@/lib/financas'
 import MesClient from './mes-client'
@@ -11,29 +11,33 @@ export default async function MesPage(props: { searchParams: Promise<{ mes?: str
   const supabase = await createClient()
   const [user, familiaId] = await Promise.all([getUser(), obterFamilia(supabase)])
 
-  const competencia = /^\d{4}-\d{2}$/.test(searchParams.mes ?? '') ? `${searchParams.mes}-01` : competenciaISO()
+  // O dia do salário define o ciclo: depois dele, a aba já abre no mês que ele paga
+  const { data: rendas } = await supabase.from('fin_rendas').select('*').eq('familia_id', familiaId)
+  const cicloAtual = mesDoCicloAtual((rendas ?? []) as Renda[])
+  const competencia = /^\d{4}-\d{2}$/.test(searchParams.mes ?? '') ? `${searchParams.mes}-01` : cicloAtual
 
   const anterior = somarMeses(competencia, -1)
-  const ehMesAtual = competencia === competenciaISO()
+  const retrasado = somarMeses(competencia, -2)
+  const ehMesAtual = competencia === cicloAtual
 
   const [
-    { data: familia }, { data: lancamentos }, { data: cartoes }, { data: despesas }, { data: rendas }, { data: planos },
-    { data: faturasPagas }, { data: faturaAnterior }, { data: atrasados }, { data: dizimoConfig }, { data: dizimos }, { data: receitas }, { data: aportes },
+    { data: familia }, { data: lancamentos }, { data: cartoes }, { data: despesas }, { data: planos },
+    { data: faturasPagas }, { data: faturaRetrasada }, { data: atrasados }, { data: dizimoConfig }, { data: dizimos }, { data: receitas }, { data: aportes },
   ] =
     await Promise.all([
       supabase.from('fin_familias').select('tetos').eq('id', familiaId).single(),
-      supabase.from('fin_lancamentos').select('*').eq('familia_id', familiaId).eq('competencia', competencia)
+      // O ciclo pega o fim do mês anterior (contas que vencem depois do salário que o abre)
+      supabase.from('fin_lancamentos').select('*').eq('familia_id', familiaId).in('competencia', [anterior, competencia])
         .order('data', { ascending: false }).order('created_at', { ascending: false }),
       supabase.from('fin_cartoes').select('*').eq('familia_id', familiaId).order('created_at'),
       supabase.from('fin_despesas').select('*').eq('familia_id', familiaId),
-      supabase.from('fin_rendas').select('*').eq('familia_id', familiaId),
       supabase.from('fin_planos').select('*').eq('familia_id', familiaId),
-      // Saídas do mês: faturas já pagas, a fatura anterior (pode vencer neste mês) e contas atrasadas
-      supabase.from('fin_faturas').select('cartao_id, competencia').eq('familia_id', familiaId).in('competencia', [anterior, competencia]),
-      supabase.from('fin_lancamentos').select('*').eq('familia_id', familiaId).eq('competencia', anterior).not('cartao_id', 'is', null)
+      // Saídas do ciclo: faturas já pagas, a de dois meses antes (pode vencer no fim do mês anterior) e contas atrasadas
+      supabase.from('fin_faturas').select('cartao_id, competencia').eq('familia_id', familiaId).in('competencia', [retrasado, anterior, competencia]),
+      supabase.from('fin_lancamentos').select('*').eq('familia_id', familiaId).eq('competencia', retrasado).not('cartao_id', 'is', null)
         .order('data', { ascending: false }),
       ehMesAtual
-        ? supabase.from('fin_lancamentos').select('*').eq('familia_id', familiaId).lt('competencia', competencia)
+        ? supabase.from('fin_lancamentos').select('*').eq('familia_id', familiaId).lt('competencia', anterior)
             .is('cartao_id', null).eq('pago', false).order('vencimento')
         : Promise.resolve({ data: [] }),
       // Dízimo: desde quando é acompanhado e o que já foi devolvido (consulta à parte: sem a migração, só some)
@@ -50,6 +54,7 @@ export default async function MesPage(props: { searchParams: Promise<{ mes?: str
       familiaId={familiaId}
       userId={user!.id}
       competencia={competencia}
+      ciclo={cicloDoMes((rendas ?? []) as Renda[], competencia)}
       cartaoInicial={searchParams.cartao ?? null}
       tetos={(familia?.tetos ?? {}) as Record<string, number>}
       lancamentos={(lancamentos ?? []) as Lancamento[]}
@@ -60,7 +65,7 @@ export default async function MesPage(props: { searchParams: Promise<{ mes?: str
       aportes={(aportes ?? []) as Aporte[]}
       renda={((rendas ?? []) as Renda[]).reduce((a, r) => a + rendaMensal(r), 0)}
       faturasPagas={(faturasPagas ?? []) as FaturaPaga[]}
-      faturaAnterior={(faturaAnterior ?? []) as Lancamento[]}
+      faturaRetrasada={(faturaRetrasada ?? []) as Lancamento[]}
       atrasados={(atrasados ?? []) as Lancamento[]}
       rendas={(rendas ?? []) as Renda[]}
       receitas={(receitas ?? []) as Receita[]}
