@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CreditCard, FileUp, Hourglass, Loader2, Lock } from 'lucide-react'
+import { AlertTriangle, CreditCard, FileUp, Hourglass, Loader2, Lock } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { abrirPdfComSenha, lembrarSenha, senhasLembradas, SenhaPdfError } from '@/lib/pdf-senha'
 import {
@@ -30,6 +30,7 @@ interface ItemFatura {
   parcelas_total: number | null
   duplicado: boolean
   despesa_id: string | null
+  orcamento: string | null // item do Orçamento (previsto) que este lançamento substitui
   // estado da revisão
   incluir: boolean
   acompanhar: boolean
@@ -65,6 +66,7 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [itens, setItens] = useState<ItemFatura[] | null>(null)
   const [observacao, setObservacao] = useState('')
+  const [totalFatura, setTotalFatura] = useState<number | null>(null)
   const [carregando, setCarregando] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
@@ -108,6 +110,7 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
         acompanhar: !!i.parcelas_total && !i.despesa_id && (i.parcelas_total - (i.parcela_atual ?? 1)) > 0,
       })))
       setObservacao(data.observacao ?? '')
+      setTotalFatura(typeof data.total_fatura === 'number' ? data.total_fatura : null)
     } catch (e) {
       setErro((e as Error).message)
     } finally {
@@ -183,6 +186,9 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
   if (itens) {
     const escolhidos = itens.filter(i => i.incluir)
     const total = escolhidos.reduce((a, i) => a + i.valor, 0)
+    const lido = itens.reduce((a, i) => a + i.valor, 0)
+    const desmarcado = lido - total
+    const diferenca = totalFatura !== null ? Math.round((totalFatura - lido) * 100) / 100 : 0
     const superfluo = escolhidos.filter(i => CATEGORIAS_SUPERFLUAS.has(i.categoria)).reduce((a, i) => a + i.valor, 0)
     const custo = fraseCustoEmTempo(superfluo, plano, renda)
 
@@ -191,6 +197,25 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
         <div className="space-y-4">
           <div className="rounded-lg bg-secondary/60 p-3 text-sm space-y-1">
             <p><strong className="tabular-nums">{formatBRL(total)}</strong> em {escolhidos.length} itens · fatura de {nomeMes(competencia).toLowerCase()}</p>
+            {Math.abs(desmarcado) >= 0.01 && (
+              <p className="text-xs text-muted-foreground tabular-nums">+ {formatBRL(desmarcado)} em itens desmarcados</p>
+            )}
+            {totalFatura !== null && (
+              Math.abs(diferenca) < 1 ? (
+                <p className="text-xs text-green-700 tabular-nums">Bate com o total da fatura ({formatBRL(totalFatura)})</p>
+              ) : (
+                <p className="flex items-start gap-1.5 rounded-md bg-amber-100/70 px-2 py-1.5 text-xs text-amber-800 tabular-nums">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+                  <span>
+                    Total da fatura: {formatBRL(totalFatura)} · lido: {formatBRL(lido)} ·{' '}
+                    <strong>{diferenca > 0 ? `faltam ${formatBRL(diferenca)}` : `sobram ${formatBRL(-diferenca)}`}</strong>.
+                    {diferenca > 0
+                      ? ' Pode ser saldo anterior, cartão adicional ou compra que a IA não separou: confira na fatura.'
+                      : ' Pode haver item repetido ou pagamento lido como compra.'}
+                  </span>
+                </p>
+              )
+            )}
             {superfluo > 0 && (
               <p className="flex items-start gap-1.5 text-xs text-amber-700">
                 <Hourglass className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
@@ -217,6 +242,9 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
                       {it.parcelas_total && ` · parcela ${it.parcela_atual}/${it.parcelas_total}`}
                       {it.duplicado && <span className="text-amber-700"> · já lançado</span>}
                     </p>
+                    {it.orcamento && (
+                      <p className="text-[11px] text-primary">substitui o previsto “{it.orcamento}”</p>
+                    )}
                   </div>
                   <span className={`text-sm font-medium tabular-nums ${it.valor < 0 ? 'text-green-700' : ''}`}>{formatBRL(it.valor)}</span>
                 </div>
