@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { CreditCard, FileUp, Hourglass, Loader2 } from 'lucide-react'
+import { CreditCard, FileUp, Hourglass, Loader2, Lock } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { abrirPdfComSenha, lembrarSenha, senhasLembradas, SenhaPdfError } from '@/lib/pdf-senha'
 import {
   CATEGORIAS_DESPESA, CATEGORIAS_SUPERFLUAS, formatBRL, fraseCustoEmTempo, nomeMes,
   type Cartao, type Lancamento, type Plano,
@@ -67,14 +68,35 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
   const [carregando, setCarregando] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const [pedirSenha, setPedirSenha] = useState(false)
+  const [senha, setSenha] = useState('')
+
+  /** PDF com senha: abre aqui com a senha digitada ou as já lembradas e manda só o texto. */
+  async function prepararArquivo(arquivo: File): Promise<File> {
+    if (arquivo.type !== 'application/pdf') return comprimirImagem(arquivo)
+    const aberto = await abrirPdfComSenha(arquivo, [senha.trim(), ...senhasLembradas(cartaoId)])
+    if (!aberto) return arquivo
+    if (aberto.texto.replace(/--- Página \d+ ---/g, '').trim().length < 50) {
+      throw new Error('O PDF abriu, mas não tem texto (parece uma imagem escaneada). Mande um print da fatura.')
+    }
+    lembrarSenha(cartaoId, aberto.senha)
+    return new File([aberto.texto], 'fatura.txt', { type: 'text/plain' })
+  }
 
   async function ler() {
     if (!arquivo) return setErro('Escolha a foto, o PDF ou o CSV da fatura.')
     setCarregando(true)
     setErro(null)
     try {
+      let enviar: File
+      try {
+        enviar = await prepararArquivo(arquivo)
+      } catch (e) {
+        if (e instanceof SenhaPdfError) setPedirSenha(true)
+        throw e
+      }
       const form = new FormData()
-      form.append('arquivo', await comprimirImagem(arquivo))
+      form.append('arquivo', enviar)
       form.append('cartao_id', cartaoId)
       form.append('competencia', competencia)
       const res = await fetch('/api/financas/fatura', { method: 'POST', body: form })
@@ -286,10 +308,32 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
           <input
             type="file"
             accept="image/*,application/pdf,.csv,.ofx,.txt"
-            onChange={e => { setArquivo(e.target.files?.[0] ?? null); setErro(null) }}
+            onChange={e => { setArquivo(e.target.files?.[0] ?? null); setErro(null); setPedirSenha(false) }}
             className="hidden"
           />
         </label>
+
+        {pedirSenha && (
+          <label className="block space-y-2">
+            <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Lock className="h-3.5 w-3.5" /> Senha do PDF
+            </span>
+            <input
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              value={senha}
+              onChange={e => setSenha(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') ler() }}
+              placeholder="Em geral, os primeiros dígitos do CPF"
+              className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm"
+              autoFocus
+            />
+            <span className="block text-[11px] text-muted-foreground">
+              A senha fica só neste aparelho para abrir as próximas faturas sozinho.
+            </span>
+          </label>
+        )}
 
         {erro && <p className="text-sm text-red-600">{erro}</p>}
 
