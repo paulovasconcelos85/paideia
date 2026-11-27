@@ -5,7 +5,7 @@ import { AlertTriangle, CreditCard, FileUp, Hourglass, Loader2, Lock } from 'luc
 import { createClient } from '@/lib/supabase/client'
 import { abrirPdfComSenha, lembrarSenha, senhasLembradas, SenhaPdfError } from '@/lib/pdf-senha'
 import {
-  CATEGORIAS_DESPESA, CATEGORIAS_SUPERFLUAS, formatBRL, fraseCustoEmTempo, nomeMes,
+  CATEGORIAS_DESPESA, CATEGORIAS_SUPERFLUAS, faturaPagaNoMes, formatBRL, formatDiaMes, fraseCustoEmTempo, nomeMes, vencimentoFatura,
   type Cartao, type Lancamento, type Plano,
 } from '@/lib/financas'
 import Sheet from '../_components/sheet'
@@ -61,8 +61,15 @@ async function comprimirImagem(arquivo: File): Promise<File> {
 
 export default function ImportarFatura({ familiaId, userId, cartoes, competencia: compInicial, plano, renda, onImported, onClose }: Props) {
   const supabase = createClient()
-  const [cartaoId, setCartaoId] = useState(cartoes[0]?.id ?? '')
-  const [competencia, setCompetencia] = useState(compInicial)
+  const [cartaoId, setCartaoIdBruto] = useState(cartoes[0]?.id ?? '')
+  // A fatura que vence no mês aberto: no cartão que fecha num mês e vence no seguinte, é a do mês anterior
+  const faturaDoMes = (id: string) => {
+    const c = cartoes.find(x => x.id === id)
+    return c ? faturaPagaNoMes(c, compInicial) : compInicial
+  }
+  const [competencia, setCompetencia] = useState(() => faturaDoMes(cartoes[0]?.id ?? ''))
+  const setCartaoId = (id: string) => { setCartaoIdBruto(id); setCompetencia(faturaDoMes(id)) }
+  const cartao = cartoes.find(c => c.id === cartaoId)
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [itens, setItens] = useState<ItemFatura[] | null>(null)
   const [observacao, setObservacao] = useState('')
@@ -196,7 +203,7 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
       <Sheet titulo="Confira a fatura" onClose={onClose}>
         <div className="space-y-4">
           <div className="rounded-lg bg-secondary/60 p-3 text-sm space-y-1">
-            <p><strong className="tabular-nums">{formatBRL(total)}</strong> em {escolhidos.length} itens · fatura de {nomeMes(competencia).toLowerCase()}</p>
+            <p><strong className="tabular-nums">{formatBRL(total)}</strong> em {escolhidos.length} itens · fatura {(() => { const v = cartao ? vencimentoFatura(cartao, competencia) : null; return v ? `que vence ${formatDiaMes(v)}` : `de ${nomeMes(competencia).toLowerCase()}` })()}</p>
             {Math.abs(desmarcado) >= 0.01 && (
               <p className="text-xs text-muted-foreground tabular-nums">+ {formatBRL(desmarcado)} em itens desmarcados</p>
             )}
@@ -316,13 +323,14 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
         )}
 
         <div className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">Fatura de</p>
+          <p className="text-xs font-medium text-muted-foreground">Qual fatura</p>
           <div className="flex flex-wrap gap-2">
             {[-1, 0, 1].map(d => {
-              const c = competenciaVizinha(compInicial, d)
+              const c = competenciaVizinha(faturaDoMes(cartaoId), d)
+              const vence = cartao ? vencimentoFatura(cartao, c) : null
               return (
                 <button key={c} type="button" onClick={() => setCompetencia(c)} className={chip(competencia === c)}>
-                  {nomeMes(c)}
+                  {vence ? `vence ${formatDiaMes(vence)}` : nomeMes(c)}
                 </button>
               )
             })}
