@@ -89,7 +89,7 @@ export default async function DiagnosticoPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/financas" className="text-sm text-muted-foreground hover:text-foreground">← Início</Link>
+        <Link href="/financas/resumo" className="text-sm text-muted-foreground hover:text-foreground">← Resumo</Link>
         <h2 className="text-lg font-semibold mt-1">Diagnóstico e consultor</h2>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

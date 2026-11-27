@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Check, Play, Plus } from 'lucide-react'
 import type { Retrato } from '@/lib/retrato'
-import LancamentoSheet from './_components/lancamento-sheet'
-import { Capitulo, capitulos } from './_components/capitulos'
+import LancamentoSheet from '../_components/lancamento-sheet'
+import { Capitulo, capitulos } from '../_components/capitulos'
 
 interface Props {
   familiaId: string
@@ -26,7 +26,7 @@ export default function InicioClient({ familiaId, userId, retrato }: Props) {
 
   const passos = [
     { ok: r.setup.rendas, texto: 'Cadastrar as rendas', href: '/financas/rendas' },
-    { ok: r.setup.fixos, texto: 'Cadastrar os gastos fixos', href: '/financas/gastos' },
+    { ok: r.setup.fixos, texto: 'Cadastrar as contas que se repetem', href: '/financas/gastos' },
     { ok: r.setup.cartoes, texto: 'Cadastrar os cartões', href: '/financas/gastos' },
     { ok: r.setup.familia, texto: 'Convidar quem divide a casa', href: '/financas/familia' },
     { ok: r.setup.planos, texto: 'Criar o primeiro plano', href: '/financas/planos' },

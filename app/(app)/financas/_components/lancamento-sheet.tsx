@@ -112,7 +112,7 @@ export default function LancamentoSheet({
     const competencia = mesmoMes ? lancamento.competencia : competenciaDoGasto(cartao ? data : vencimento, cartao)
     const desc = descricao.trim() || CATEGORIAS_DESPESA[categoria].label
 
-    // Parcelado ou "todo mês" entra no orçamento, para o "quanto falta" e a projeção ficarem certos
+    // Parcelado ou "todo mês" vira conta que se repete: aparece sozinha nos meses seguintes
     let despesaId = lancamento?.despesa_id ?? null
     const precisaOrcamento = !despesaId && (tipo === 'mensal' || (tipo === 'parcelado' && total > atual))
     if (precisaOrcamento) {
@@ -130,18 +130,20 @@ export default function LancamentoSheet({
           parcelas_ref: tipo === 'parcelado' ? competencia : null,
           cartao_id: cartaoId || null,
           dia_vencimento: !cartaoId ? new Date(`${vencimento}T12:00:00`).getDate() : null,
+          // Começa no mês desta (não aparece antes, quando o primeiro vencimento é no mês que vem)
+          inicio: competencia,
           essencial,
         })
         .select('id')
         .single()
       if (error || !despesa) {
         setSaving(false)
-        return setErro(`Não foi possível incluir no orçamento.${error ? ` (${error.code}: ${error.message})` : ''}`)
+        return setErro(`Não foi possível salvar a repetição.${error ? ` (${error.code}: ${error.message})` : ''}`)
       }
       despesaId = despesa.id
     }
 
-    // Já ligado ao orçamento: a correção feita aqui vale lá também
+    // Já se repete: a correção feita aqui vale para os próximos meses também
     if (lancamento?.despesa_id) {
       const { error } = await supabase
         .from('fin_despesas')
@@ -156,7 +158,7 @@ export default function LancamentoSheet({
         .eq('id', lancamento.despesa_id)
       if (error) {
         setSaving(false)
-        return setErro(`Não foi possível atualizar o orçamento. (${error.code}: ${error.message})`)
+        return setErro(`Não foi possível atualizar os próximos meses. (${error.code}: ${error.message})`)
       }
     }
 
@@ -201,7 +203,7 @@ export default function LancamentoSheet({
   }
 
   async function excluir() {
-    if (!lancamento || !confirm('Excluir este lançamento?')) return
+    if (!lancamento || !confirm('Excluir?')) return
     const { error } = await supabase.from('fin_lancamentos').delete().eq('id', lancamento.id)
     if (!error) onDeleted?.(lancamento.id)
   }
@@ -212,7 +214,7 @@ export default function LancamentoSheet({
     }`
 
   return (
-    <Sheet titulo={lancamento ? 'Editar lançamento' : 'Quanto foi?'} onClose={onClose}>
+    <Sheet titulo={lancamento ? 'Editar' : 'Adicionar'} onClose={onClose}>
       <div className="space-y-5">
         {salvos && (
           <div className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
@@ -309,7 +311,7 @@ export default function LancamentoSheet({
           {cartaoEscolhido ? (
             <p className="text-xs text-muted-foreground">
               Entra na fatura de <strong>{nomeMes(faturaPrevista!).toLowerCase()}</strong>
-              {venceFatura ? <>, que vence em <strong>{formatDiaMes(venceFatura)}</strong></> : ''}. Marco a fatura como paga em Mês → Contas.
+              {venceFatura ? <>, que vence em <strong>{formatDiaMes(venceFatura)}</strong></> : ''}. A fatura é marcada como paga na lista do mês.
             </p>
           ) : (
             <div className="flex gap-2">
@@ -387,11 +389,11 @@ export default function LancamentoSheet({
           )}
 
           {jaNoOrcamento ? (
-            <p className="text-xs text-muted-foreground">✓ Já acompanhado no orçamento (Orçamento → Gastos fixos).</p>
+            <p className="text-xs text-muted-foreground">✓ Se repete nos próximos meses. Para parar, toque nela no mês.</p>
           ) : tipo === 'parcelado' && total > atual ? (
-            <p className="text-xs text-muted-foreground">As parcelas que faltam entram no orçamento, para acompanhar o &quot;quanto falta&quot;.</p>
+            <p className="text-xs text-muted-foreground">As parcelas que faltam aparecem sozinhas nos próximos meses.</p>
           ) : tipo === 'mensal' ? (
-            <p className="text-xs text-muted-foreground">Entra também nos gastos fixos do orçamento, para os próximos meses.</p>
+            <p className="text-xs text-muted-foreground">Aparece sozinha todo mês. Se o valor variar (como a luz), é só tocar no valor de cada mês.</p>
           ) : null}
         </div>
 
@@ -414,7 +416,7 @@ export default function LancamentoSheet({
 
         {lancamento && onDeleted && (
           <button type="button" onClick={excluir} className="w-full text-sm text-red-600">
-            Excluir lançamento
+            Excluir
           </button>
         )}
       </div>

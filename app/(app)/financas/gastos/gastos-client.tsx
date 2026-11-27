@@ -364,7 +364,7 @@ export default function GastosClient({ userId, familiaId, despesas: initialDespe
             className="flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:bg-primary/90 transition-colors"
           >
             <Plus className="w-4 h-4" />
-            Novo gasto fixo
+            Nova conta que se repete
           </button>
         </div>
       </div>
@@ -372,9 +372,9 @@ export default function GastosClient({ userId, familiaId, despesas: initialDespe
       {despesas.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="rounded-lg border border-border bg-card p-4">
-            <p className="text-xs text-muted-foreground">Previsto nos cartões</p>
+            <p className="text-xs text-muted-foreground">Fixos e parcelas nos cartões</p>
             <p className="text-lg font-semibold tabular-nums">{formatBRL(totalFaturas)}</p>
-            <p className="text-xs text-muted-foreground">só fixos e parcelas · o gasto real fica na aba Mês</p>
+            <p className="text-xs text-muted-foreground">por mês · as compras do dia a dia ficam na aba Mês</p>
           </div>
           <div className="rounded-lg border border-border bg-card p-4">
             <p className="text-xs text-muted-foreground">Fora do cartão (este mês)</p>
@@ -453,13 +453,13 @@ export default function GastosClient({ userId, familiaId, despesas: initialDespe
                     </div>
                     {realPorCartao[c.id] ? (
                       <Link href={`/financas/mes?cartao=${c.id}`} onClick={e => e.stopPropagation()} className="text-right hover:text-primary">
-                        <p className="text-xs text-muted-foreground">Lançado no mês ›</p>
+                        <p className="text-xs text-muted-foreground">Fatura no mês ›</p>
                         <p className="font-semibold tabular-nums">{formatBRL(realPorCartao[c.id])}</p>
-                        <p className="text-[11px] text-muted-foreground">previsto: {formatBRL(fatura)}</p>
+                        <p className="text-[11px] text-muted-foreground">fixos e parcelas: {formatBRL(fatura)}</p>
                       </Link>
                     ) : (
                       <div className="text-right">
-                        <p className="text-xs text-muted-foreground">Previsto (fixos + parcelas)</p>
+                        <p className="text-xs text-muted-foreground">Fixos e parcelas</p>
                         <p className="font-semibold tabular-nums">{formatBRL(fatura)}</p>
                       </div>
                     )}
@@ -642,7 +642,7 @@ export default function GastosClient({ userId, familiaId, despesas: initialDespe
           onClick={e => { if (e.target === e.currentTarget) setModalOpen(false) }}
         >
           <div className="bg-background rounded-t-2xl sm:rounded-xl border border-border w-full sm:max-w-lg shadow-xl p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 space-y-5 max-h-[92vh] overflow-y-auto">
-            <h2 className="text-lg font-semibold">{editandoId ? 'Editar gasto fixo' : 'Novo gasto fixo'}</h2>
+            <h2 className="text-lg font-semibold">{editandoId ? 'Editar conta que se repete' : 'Nova conta que se repete'}</h2>
 
             {salvos && !editandoId && (
               <div className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">

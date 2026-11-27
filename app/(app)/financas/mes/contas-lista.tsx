@@ -16,6 +16,7 @@ interface Props {
   onAbrir: (c: Conta) => void
   onExpandir: (chave: string) => void
   onLinha: (l: Lancamento) => void
+  onFixo: (d: Despesa) => void // fixo ou parcela do cartão que ainda não veio na fatura
   onRetomar: (d: Despesa) => void
   onNova: () => void
 }
@@ -24,7 +25,7 @@ const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 
 /** A planilha do mês: uma linha por conta, valor em vermelho (a pagar) ou verde (pago). */
 export default function ContasLista({
-  contas, hoje, ocupadas, abertas, pausadas, onAlternar, onValor, onAbrir, onExpandir, onLinha, onRetomar, onNova,
+  contas, hoje, ocupadas, abertas, pausadas, onAlternar, onValor, onAbrir, onExpandir, onLinha, onFixo, onRetomar, onNova,
 }: Props) {
   const [editando, setEditando] = useState<{ chave: string; texto: string } | null>(null)
   const [verPausadas, setVerPausadas] = useState(false)
@@ -81,8 +82,10 @@ export default function ContasLista({
                   ? <span className={vencida ? 'font-medium text-red-600' : ''}>{vencida ? 'venceu' : c.pago ? 'vencimento' : 'vence'} {diaMes(c.vencimento)}</span>
                   : 'sem vencimento'}
               {c.atrasada && !c.pago && <span className="text-red-600"> · em aberto</span>}
-              {fatura && c.linhas && c.linhas.length > 0 && <> · {c.linhas.length} {c.linhas.length === 1 ? 'lançada' : 'lançadas'}</>}
-              {fatura && !!c.previstoNaFatura && <> · {formatBRL(c.previstoNaFatura)} previstos</>}
+              {fatura && (() => {
+                const n = (c.linhas?.length ?? 0) + (c.previstos?.length ?? 0)
+                return n > 0 ? <> · {n} {n === 1 ? 'item' : 'itens'}</> : null
+              })()}
             </p>
           </button>
 
@@ -122,18 +125,16 @@ export default function ContasLista({
                 </button>
               </li>
             ))}
-            {(c.previstos ?? []).length > 0 && (
-              <li className="bg-amber-50/60 px-4 py-1.5 pl-12 text-[11px] font-medium text-amber-800">
-                Previsto pelo Orçamento, ainda não lançado · {formatBRL(c.previstoNaFatura ?? 0)}
-              </li>
-            )}
-            {(c.previstos ?? []).map((p, i) => (
-              <li key={`p-${i}`} className="flex items-center gap-3 py-2 pl-12 pr-4 text-xs italic text-muted-foreground">
-                <span className="min-w-0 flex-1 truncate">
-                  {p.descricao}{p.parcela ? ` · ${p.parcela}` : ''}
-                </span>
-                <span className="text-[10px] not-italic">previsto</span>
-                <span className="w-24 text-right tabular-nums">{formatBRL(p.valor)}</span>
+            {/* Fixos e parcelas do cartão entram sozinhos; quando a compra é lançada ou importada, ela toma o lugar */}
+            {(c.previstos ?? []).map(p => (
+              <li key={`p-${p.despesa.id}`}>
+                <button type="button" onClick={() => onFixo(p.despesa)} className="flex w-full items-center gap-3 py-2 pl-12 pr-4 text-left hover:bg-secondary/60">
+                  <span className="min-w-0 flex-1 truncate text-xs">
+                    {p.descricao}
+                    <span className="text-muted-foreground"> · {p.parcela ?? 'todo mês'}</span>
+                  </span>
+                  <span className="w-24 text-right text-xs tabular-nums">{formatBRL(p.valor)}</span>
+                </button>
               </li>
             ))}
           </ul>
@@ -155,7 +156,7 @@ export default function ContasLista({
         onClick={onNova}
         className="flex w-full items-center gap-2 border-t border-border px-4 py-3 text-sm font-medium text-primary hover:bg-secondary/50"
       >
-        <Plus className="h-4 w-4" /> Nova conta
+        <Plus className="h-4 w-4" /> Adicionar
       </button>
 
       {pausadas.length > 0 && (

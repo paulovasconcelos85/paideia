@@ -240,10 +240,10 @@ export default function ImportarFatura({ familiaId, userId, cartoes, competencia
                     <p className="text-xs text-muted-foreground">
                       {it.data && new Date(`${it.data}T12:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })}
                       {it.parcelas_total && ` · parcela ${it.parcela_atual}/${it.parcelas_total}`}
-                      {it.duplicado && <span className="text-amber-700"> · já lançado</span>}
+                      {it.duplicado && <span className="text-amber-700"> · já está na lista</span>}
                     </p>
                     {it.orcamento && (
-                      <p className="text-[11px] text-primary">substitui o previsto “{it.orcamento}”</p>
+                      <p className="text-[11px] text-primary">já está na lista como “{it.orcamento}”</p>
                     )}
                   </div>
                   <span className={`text-sm font-medium tabular-nums ${it.valor < 0 ? 'text-green-700' : ''}`}>{formatBRL(it.valor)}</span>

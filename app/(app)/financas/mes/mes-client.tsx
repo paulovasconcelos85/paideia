@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, FileUp, Loader2, MessageCircle, Plus, SlidersHorizontal,
+  ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, FileUp, Loader2, MessageCircle, Plus, Share2, SlidersHorizontal,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import {
@@ -16,7 +16,7 @@ import { abrirWhatsApp, compartilharArquivo, gerarExcel, gerarPdf, type MesParaE
 import LancamentoSheet from '../_components/lancamento-sheet'
 import ContasLista from './contas-lista'
 import ContaSheet from './conta-sheet'
-import NovaContaSheet from './nova-conta-sheet'
+import FixoSheet from './fixo-sheet'
 import DizimoSheet from './dizimo-sheet'
 import Entradas, { montarEntradas, type Entrada } from './entradas'
 import ReceitaSheet from './receita-sheet'
@@ -36,7 +36,7 @@ interface Props {
   planos: Plano[]
   aportes: Aporte[] // aportes dos planos registrados neste mês
   renda: number
-  cartaoInicial: string | null // vindo do Orçamento: abre a fatura daquele cartão
+  cartaoInicial: string | null // vindo de Ajustes → Cartões: abre a fatura daquele cartão
   faturasPagas: FaturaPaga[]
   faturaRetrasada: Lancamento[]
   atrasados: Lancamento[]
@@ -99,7 +99,9 @@ export default function MesClient({
   const [abertas, setAbertas] = useState<Set<string>>(new Set(cartaoInicial ? [`f-${cartaoInicial}`] : []))
   const [verCategorias, setVerCategorias] = useState(false)
   const [catAberta, setCatAberta] = useState<string | null>(null)
-  const [sheet, setSheet] = useState<'gasto' | 'fatura' | 'tetos' | 'nova' | null>(null)
+  const [sheet, setSheet] = useState<'gasto' | 'fatura' | 'tetos' | null>(null)
+  const [fixo, setFixo] = useState<{ despesa: Despesa; parcela: string | null } | null>(null)
+  const [compartilhando, setCompartilhando] = useState(false)
   const [editando, setEditando] = useState<Lancamento | null>(null)
   const [contaAberta, setContaAberta] = useState<Conta | null>(null)
   const [dizimoAberto, setDizimoAberto] = useState<Conta | null>(null)
@@ -349,17 +351,38 @@ export default function MesClient({
         </div>
       </div>
 
-      {/* Mandar o mês adiante */}
-      <div className="grid grid-cols-3 gap-2">
-        <button type="button" onClick={() => abrirWhatsApp(paraExportar())} className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card py-2 text-xs font-medium hover:bg-secondary">
-          <MessageCircle className="h-4 w-4 text-green-600" /> WhatsApp
+      {/* O que dá para fazer no mês */}
+      <div className="flex gap-2">
+        <button type="button" onClick={() => setSheet('gasto')} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-primary py-2.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <Plus className="h-4 w-4" /> Adicionar
         </button>
-        <button type="button" onClick={() => exportar('xlsx')} disabled={!!gerando} className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card py-2 text-xs font-medium hover:bg-secondary disabled:opacity-50">
-          {gerando === 'xlsx' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4 text-emerald-700" />} Excel
+        <button type="button" onClick={() => setSheet('fatura')} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-card py-2.5 text-sm font-medium hover:bg-secondary">
+          <FileUp className="h-4 w-4 text-primary" /> Importar fatura
         </button>
-        <button type="button" onClick={() => exportar('pdf')} disabled={!!gerando} className="flex items-center justify-center gap-1.5 rounded-lg border border-border bg-card py-2 text-xs font-medium hover:bg-secondary disabled:opacity-50">
-          {gerando === 'pdf' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4 text-red-600" />} PDF
-        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setCompartilhando(v => !v)}
+            aria-label="Compartilhar o mês"
+            className="flex h-full items-center justify-center rounded-lg border border-border bg-card px-3 hover:bg-secondary"
+          >
+            {gerando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Share2 className="h-4 w-4" />}
+          </button>
+          {compartilhando && <button type="button" aria-label="Fechar" onClick={() => setCompartilhando(false)} className="fixed inset-0 z-20 cursor-default" />}
+          {compartilhando && (
+            <div className="absolute right-0 z-30 mt-1 w-40 overflow-hidden rounded-lg border border-border bg-card shadow-lg">
+              <button type="button" onClick={() => { setCompartilhando(false); abrirWhatsApp(paraExportar()) }} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm hover:bg-secondary">
+                <MessageCircle className="h-4 w-4 text-green-600" /> WhatsApp
+              </button>
+              <button type="button" onClick={() => { setCompartilhando(false); exportar('xlsx') }} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm hover:bg-secondary">
+                <FileSpreadsheet className="h-4 w-4 text-emerald-700" /> Excel
+              </button>
+              <button type="button" onClick={() => { setCompartilhando(false); exportar('pdf') }} className="flex w-full items-center gap-2 px-3 py-2.5 text-sm hover:bg-secondary">
+                <FileText className="h-4 w-4 text-red-600" /> PDF
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* O que entra para pagar o mês */}
@@ -384,11 +407,12 @@ export default function MesClient({
         onAbrir={abrir}
         onExpandir={alternarFatura}
         onLinha={l => setEditando(l)}
+        onFixo={d => setFixo({ despesa: d, parcela: contas.flatMap(c => c.previstos ?? []).find(p => p.despesa.id === d.id)?.parcela ?? null })}
         onRetomar={retomar}
-        onNova={() => setSheet('nova')}
+        onNova={() => setSheet('gasto')}
       />
       <p className="px-1 text-xs text-muted-foreground">
-        Toque no círculo para marcar como pago. Toque no valor para mudar. Toque no nome para vencimento e outros detalhes.
+        Toque no círculo para marcar como pago, no valor para mudar e no nome para os detalhes. Fatura: toque para ver as compras.
       </p>
 
       {/* Gastos por categoria: recolhido, para quem quer olhar onde o dinheiro foi */}
@@ -411,9 +435,6 @@ export default function MesClient({
         {verCategorias && (
           <div className="border-t border-border">
             <div className="flex gap-2 px-4 py-3">
-              <button type="button" onClick={() => setSheet('fatura')} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-secondary">
-                <FileUp className="h-3.5 w-3.5 text-primary" /> Importar fatura
-              </button>
               <button type="button" onClick={() => setSheet('tetos')} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs hover:bg-secondary">
                 <SlidersHorizontal className="h-3.5 w-3.5 text-primary" /> Limites
               </button>
@@ -462,16 +483,6 @@ export default function MesClient({
         )}
       </div>
 
-      {/* Gasto do dia a dia */}
-      <button
-        type="button"
-        onClick={() => setSheet('gasto')}
-        aria-label="Lançar gasto"
-        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg active:scale-95 lg:bottom-8 lg:right-8"
-      >
-        <Plus className="h-6 w-6" />
-      </button>
-
       {(sheet === 'gasto' || editando) && (
         <LancamentoSheet
           familiaId={familiaId}
@@ -490,16 +501,12 @@ export default function MesClient({
           onClose={() => { setSheet(null); setEditando(null) }}
         />
       )}
-      {sheet === 'nova' && (
-        <NovaContaSheet
-          familiaId={familiaId}
-          userId={userId}
-          onSaved={mes => {
-            setSheet(null)
-            if (mes === competencia || mes === mesAnterior) refresh()
-            else router.push(`/financas/mes?mes=${mes.slice(0, 7)}`)
-          }}
-          onClose={() => setSheet(null)}
+      {fixo && (
+        <FixoSheet
+          despesa={fixo.despesa}
+          parcela={fixo.parcela}
+          onSaved={() => { setFixo(null); refresh() }}
+          onClose={() => setFixo(null)}
         />
       )}
       {contaAberta && (

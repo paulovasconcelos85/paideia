@@ -54,7 +54,7 @@ export default function TetosSheet({ familiaId, tetos, despesas, onSaved, onClos
           Quanto me proponho a gastar, no máximo, em cada categoria. Deixe em branco o que não quiser limitar.
         </p>
         <button type="button" onClick={sugerir} className="text-sm text-primary hover:underline">
-          Preencher com o que o orçamento prevê
+          Preencher com o que já se repete todo mês
         </button>
 
         <div className="space-y-2">

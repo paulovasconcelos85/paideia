@@ -299,7 +299,7 @@ export default function RendasClient({ userId, familiaId, rendas: initial }: Pro
               <p className="text-xs text-muted-foreground">
                 {form.frequencia === 'mensal' && 'Use o valor que cai na conta, já descontados IR, previdência e consignados.'}
                 {form.frequencia === 'anual' && 'Rendas anuais entram no planejamento divididas por 12. Se o 13º vem em duas parcelas, cadastre cada uma.'}
-                {form.frequencia === 'eventual' && 'Rendas eventuais não entram no orçamento mensal — o ideal é destiná-las direto à poupança.'}
+                {form.frequencia === 'eventual' && 'Rendas eventuais não entram na conta do mês — o ideal é destiná-las direto à poupança.'}
               </p>
 
               <div className="space-y-1.5">

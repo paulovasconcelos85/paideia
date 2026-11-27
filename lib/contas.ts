@@ -25,7 +25,7 @@ export interface Conta {
   competenciaFatura?: string
   linhas?: Lancamento[]
   previstoNaFatura?: number
-  previstos?: { descricao: string; valor: number; parcela: string | null }[] // fixos e parcelas do cartão ainda não lançados
+  previstos?: { descricao: string; valor: number; parcela: string | null; despesa: Despesa }[] // fixos e parcelas do cartão ainda não lançados
   competenciaDizimo?: string
   renda?: number
   dizimo?: DizimoDevolvido
@@ -141,7 +141,7 @@ function montarFaturas({ mes, lancamentos, cartoes, despesas, faturasPagas, fatu
     // inclusive quando vence no mês seguinte ao fechamento; o que for lançado substitui o previsto
     const previstos = despesas
       .filter(d => d.cartao_id === c.id && !lancadas.has(d.id) && ocorreNoMes(d, competencia))
-      .map(d => ({ descricao: d.descricao, valor: Number(d.valor), parcela: rotuloParcela(d, competencia) }))
+      .map(d => ({ descricao: d.descricao, valor: Number(d.valor), parcela: rotuloParcela(d, competencia), despesa: d }))
     const previsto = previstos.reduce((a, d) => a + d.valor, 0)
     const total = linhas.reduce((a, l) => a + Number(l.valor), 0) + previsto
     if (total === 0) return []

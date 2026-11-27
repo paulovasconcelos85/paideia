@@ -224,11 +224,11 @@ export default function PatrimonioClient({ familiaId, userId, contas: contasInic
             <Plus className="h-4 w-4" /> Adicionar
           </button>
         </div>
-        {/* Financiamento é conta fixa no Orçamento, mas o que se deve é o saldo no banco */}
+        {/* Financiamento é conta que se repete, mas o que se deve é o saldo no banco */}
         {semSaldo.filter(s => !dividas.some(d => d.nome === s.descricao)).map(s => (
           <div key={s.id} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-gray-900">
             <p>
-              <strong>{s.descricao}</strong> ({formatBRL(s.valor)}/mês) está no Orçamento sem fim.
+              <strong>{s.descricao}</strong> ({formatBRL(s.valor)}/mês) se repete todo mês, sem fim cadastrado.
               Quanto ainda falta pagar ao banco? (está no extrato do financiamento)
             </p>
             <div className="flex gap-2">
@@ -249,7 +249,7 @@ export default function PatrimonioClient({ familiaId, userId, contas: contasInic
         {parcelas.length > 0 && (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="flex items-center justify-between border-b border-border bg-secondary/40 px-4 py-2 text-xs font-medium">
-              <span>Parcelas que faltam · do Orçamento</span>
+              <span>Parcelas que faltam</span>
               <span className="tabular-nums text-red-600">{formatBRL(totalParcelas)}</span>
             </div>
             <ul className="max-h-80 divide-y divide-border overflow-y-auto">
@@ -269,7 +269,7 @@ export default function PatrimonioClient({ familiaId, userId, contas: contasInic
               ))}
             </ul>
             <Link href="/financas/gastos" className="block border-t border-border px-4 py-2 text-xs text-primary">
-              Entra sozinho a partir do Orçamento. Para mudar, edite lá →
+              Vem das compras parceladas. Para mudar, veja Ajustes → Cartões e contas que se repetem →
             </Link>
           </div>
         )}
@@ -360,7 +360,7 @@ export default function PatrimonioClient({ familiaId, userId, contas: contasInic
             </>
           )}
           <p className="text-[11px] text-muted-foreground">
-            As parcelas mínimas já devem estar nos gastos fixos. O extra é o que sobra no mês (sugerido pelo orçamento).
+            As parcelas mínimas já devem estar nos gastos fixos. O extra é o que sobra no mês.
           </p>
         </section>
       )}

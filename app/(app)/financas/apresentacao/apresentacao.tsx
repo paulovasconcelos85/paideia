@@ -17,7 +17,7 @@ export default function Apresentacao({ retrato }: { retrato: Retrato }) {
     setI(atual => {
       const proximo = atual + delta
       if (proximo >= lista.length) {
-        router.push('/financas')
+        router.push('/financas/resumo')
         return atual
       }
       return Math.max(proximo, 0)
@@ -28,7 +28,7 @@ export default function Apresentacao({ retrato }: { retrato: Retrato }) {
     function tecla(e: KeyboardEvent) {
       if (e.key === 'ArrowRight' || e.key === ' ') ir(1)
       if (e.key === 'ArrowLeft') ir(-1)
-      if (e.key === 'Escape') router.push('/financas')
+      if (e.key === 'Escape') router.push('/financas/resumo')
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
@@ -60,7 +60,7 @@ export default function Apresentacao({ retrato }: { retrato: Retrato }) {
             />
           ))}
         </div>
-        <button type="button" onClick={() => router.push('/financas')} className="-mr-2 p-2 text-muted-foreground hover:text-foreground" aria-label="Fechar apresentação">
+        <button type="button" onClick={() => router.push('/financas/resumo')} className="-mr-2 p-2 text-muted-foreground hover:text-foreground" aria-label="Fechar apresentação">
           <X className="h-5 w-5" />
         </button>
       </div>

@@ -76,7 +76,7 @@ export default function FamiliaClient({ familiaId, userId, nome: nomeInicial, me
   return (
     <div className="space-y-6 max-w-lg">
       <div>
-        <Link href="/financas" className="text-sm text-muted-foreground hover:text-foreground">← Início</Link>
+        <Link href="/financas/ajustes" className="text-sm text-muted-foreground hover:text-foreground">← Ajustes</Link>
         <input
           value={nome}
           onChange={e => setNome(e.target.value)}
