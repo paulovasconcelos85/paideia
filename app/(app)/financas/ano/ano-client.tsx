@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import {
-  espelharLancamento, formatBRL, hojeISO, rendaDoMes, somarMeses,
+  cicloDoMes, diaDoSalario, espelharLancamento, formatBRL, hojeISO, mesDoCicloAtual, rendaDoMes, somarMeses,
   type Aporte, type Cartao, type Despesa, type DizimoDevolvido, type FaturaPaga, type Lancamento, type Plano, type Receita, type Renda,
 } from '@/lib/financas'
-import { montarContas, type Conta } from '@/lib/contas'
+import { montarCiclo, type Conta } from '@/lib/contas'
 
 interface Props {
   ano: number
@@ -44,13 +44,17 @@ function colunaDe(c: Conta): string {
   return c.despesa ? `d-${c.despesa.id}` : 'outras'
 }
 
-/** O ano numa grade, como a planilha: um mês por linha, uma conta por coluna, vermelho a pagar e verde pago. */
+/**
+ * O ano numa grade, como a planilha: um mês por linha, uma conta por coluna, vermelho a pagar e verde pago.
+ * Cada linha é o ciclo do salário, como na aba Mês (com salário no dia 26, dezembro vai de 26/nov a 25/dez).
+ */
 export default function AnoClient({ ano, familiaId, userId, lancamentos: brutos, despesas, cartoes, rendas, receitas, planos, aportes, faturasPagas, dizimoDesde, dizimos }: Props) {
   const router = useRouter()
   const supabase = createClient()
   const [, startTransition] = useTransition()
   const hoje = hojeISO()
-  const mesAtual = `${hoje.slice(0, 7)}-01`
+  const mesAtual = mesDoCicloAtual(rendas, hoje)
+  const dia = diaDoSalario(rendas)
 
   // Marcações feitas aqui valem na hora; somem quando os dados novos chegam do servidor
   const [marcadas, setMarcadas] = useState<Record<string, boolean>>({})
@@ -61,14 +65,15 @@ export default function AnoClient({ ano, familiaId, userId, lancamentos: brutos,
     const meses = Array.from({ length: 12 }, (_, i) => {
       const mes = `${ano}-${String(i + 1).padStart(2, '0')}-01`
       const anterior = somarMeses(mes, -1)
-      const contas = montarContas({
-        mes,
-        lancamentos: lancamentos.filter(l => l.competencia === mes),
+      const retrasado = somarMeses(mes, -2)
+      const contas = montarCiclo({
+        ciclo: cicloDoMes(rendas, mes),
+        lancamentos: lancamentos.filter(l => l.competencia === mes || l.competencia === anterior),
         atrasados: [],
         cartoes,
         despesas,
         faturasPagas,
-        faturaAnterior: lancamentos.filter(l => l.competencia === anterior && l.cartao_id),
+        faturaRetrasada: lancamentos.filter(l => l.competencia === retrasado && l.cartao_id),
         rendas,
         receitas,
         planos,
@@ -123,8 +128,9 @@ export default function AnoClient({ ano, familiaId, userId, lancamentos: brutos,
       ({ error: erro } = await supabase.from('fin_lancamentos').update({ pago: novo }).eq('id', c.lancamento.id))
     } else if (c.tipo === 'conta' && c.despesa) {
       const venc = c.vencimento ?? mes
+      // A conta fica gravada no mês em que vence (a de 28/nov entra no ciclo de dezembro, mas é de novembro)
       ;({ error: erro } = await supabase.from('fin_lancamentos').insert({
-        familia_id: familiaId, user_id: userId, data: venc, vencimento: venc, competencia: mes, pago: novo,
+        familia_id: familiaId, user_id: userId, data: venc, vencimento: venc, competencia: `${venc.slice(0, 7)}-01`, pago: novo,
         descricao: c.despesa.descricao, valor: c.valor, categoria: c.despesa.categoria, cartao_id: null, origem: 'fixo', despesa_id: c.despesa.id,
       }))
     } else if (c.tipo === 'fatura' && c.cartao && c.competenciaFatura) {
@@ -160,7 +166,10 @@ export default function AnoClient({ ano, familiaId, userId, lancamentos: brutos,
         <Link href={`/financas/ano?ano=${ano - 1}`} className="-ml-2 p-2 text-muted-foreground hover:text-foreground" aria-label="Ano anterior">
           <ChevronLeft className="h-5 w-5" />
         </Link>
-        <h2 className="font-semibold">{ano}</h2>
+        <div className="text-center">
+          <h2 className="font-semibold">{ano}</h2>
+          {dia && <p className="text-xs text-muted-foreground">cada mês vai do salário (dia {dia}) ao dia {dia - 1}</p>}
+        </div>
         <Link href={`/financas/ano?ano=${ano + 1}`} className="-mr-2 p-2 text-muted-foreground hover:text-foreground" aria-label="Próximo ano">
           <ChevronRight className="h-5 w-5" />
         </Link>

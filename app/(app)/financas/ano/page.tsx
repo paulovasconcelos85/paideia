@@ -9,8 +9,8 @@ export default async function AnoPage(props: { searchParams: Promise<{ ano?: str
   const [user, familiaId] = await Promise.all([getUser(), obterFamilia(supabase)])
 
   const ano = /^\d{4}$/.test(searchParams.ano ?? '') ? Number(searchParams.ano) : new Date().getFullYear()
-  // Dezembro do ano anterior entra porque a fatura dele pode vencer em janeiro
-  const de = `${ano - 1}-12-01`
+  // O ciclo de janeiro começa em dezembro, e as faturas dele vêm de compras de novembro
+  const de = `${ano - 1}-11-01`
   const ate = `${ano}-12-01`
 
   const [{ data: lancamentos }, { data: despesas }, { data: cartoes }, { data: rendas }, { data: faturasPagas }, { data: dizimoConfig }, { data: dizimos }, { data: receitas }, { data: planos }, { data: aportes }] =
