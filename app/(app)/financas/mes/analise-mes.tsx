@@ -135,6 +135,42 @@ export default function AnaliseMes({ competencia, onClose }: Props) {
                 </div>
               )}
 
+              {/* A leitura da IA */}
+          <div className={`${caixa} space-y-3 p-4`}>
+            <div>
+              <p className="flex items-center gap-1.5 text-sm font-medium"><Sparkles className="h-4 w-4 text-primary" /> Diagnóstico, prognóstico e conselho</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                A IA lê os números acima, suas rendas, dívidas e planos, e monta um plano para sair das dívidas. Usa a chave configurada em Configurações.
+              </p>
+            </div>
+            <textarea
+              rows={3}
+              value={contexto}
+              onChange={e => {
+                setContexto(e.target.value)
+                try { localStorage.setItem(CONTEXTO_KEY, e.target.value) } catch { /* ignorado */ }
+              }}
+              placeholder="O que não está no app: dívidas e juros (ex.: R$ 8.000 no rotativo a 14% a.m.), atrasos, renda extra possível…"
+              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+            />
+            <button
+              type="button"
+              onClick={pedirIA}
+              disabled={pensando || !numeros}
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 sm:w-auto sm:px-5"
+            >
+              {pensando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {pensando ? 'Analisando… (pode levar meio minuto)' : analise ? 'Gerar de novo' : 'Pedir análise da IA'}
+            </button>
+            {analise && !pensando && (
+              <div className="space-y-2 border-t border-border pt-3">
+                <p className="text-xs text-muted-foreground">
+                  Gerada em {new Date(analise.data).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' })}
+                </p>
+                <Analise texto={analise.texto} />
+              </div>
+            )}
+          </div>
               {/* Mês a mês: barras de saída contra a renda */}
               <div className={caixa}>
                 <p className={tituloCaixa}>Mês a mês</p>
@@ -211,42 +247,6 @@ export default function AnaliseMes({ competencia, onClose }: Props) {
             </>
           )}
 
-          {/* A leitura da IA */}
-          <div className={`${caixa} space-y-3 p-4`}>
-            <div>
-              <p className="flex items-center gap-1.5 text-sm font-medium"><Sparkles className="h-4 w-4 text-primary" /> Diagnóstico, prognóstico e conselho</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                A IA lê os números acima, suas rendas, dívidas e planos, e monta um plano para sair das dívidas. Usa a chave configurada em Configurações.
-              </p>
-            </div>
-            <textarea
-              rows={3}
-              value={contexto}
-              onChange={e => {
-                setContexto(e.target.value)
-                try { localStorage.setItem(CONTEXTO_KEY, e.target.value) } catch { /* ignorado */ }
-              }}
-              placeholder="O que não está no app: dívidas e juros (ex.: R$ 8.000 no rotativo a 14% a.m.), atrasos, renda extra possível…"
-              className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
-            />
-            <button
-              type="button"
-              onClick={pedirIA}
-              disabled={pensando || !numeros}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary py-3 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50 sm:w-auto sm:px-5"
-            >
-              {pensando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-              {pensando ? 'Analisando… (pode levar meio minuto)' : analise ? 'Gerar de novo' : 'Pedir análise da IA'}
-            </button>
-            {analise && !pensando && (
-              <div className="space-y-2 border-t border-border pt-3">
-                <p className="text-xs text-muted-foreground">
-                  Gerada em {new Date(analise.data).toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', hour: '2-digit', minute: '2-digit' })}
-                </p>
-                <Analise texto={analise.texto} />
-              </div>
-            )}
-          </div>
         </div>
       </div>
     </div>
