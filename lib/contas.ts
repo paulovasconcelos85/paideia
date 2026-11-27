@@ -26,6 +26,7 @@ export interface Conta {
   linhas?: Lancamento[]
   previstoNaFatura?: number
   previstos?: { descricao: string; valor: number; parcela: string | null; despesa: Despesa }[] // fixos e parcelas do cartão ainda não lançados
+  importada?: boolean // a fatura já foi importada: os fixos e parcelas que não vieram nela ficam fora do total
   competenciaDizimo?: string
   renda?: number
   dizimo?: DizimoDevolvido
@@ -142,13 +143,15 @@ function montarFaturas({ mes, lancamentos, cartoes, despesas, faturasPagas, fatu
     const previstos = despesas
       .filter(d => d.cartao_id === c.id && !lancadas.has(d.id) && ocorreNoMes(d, competencia))
       .map(d => ({ descricao: d.descricao, valor: Number(d.valor), parcela: rotuloParcela(d, competencia), despesa: d }))
-    const previsto = previstos.reduce((a, d) => a + d.valor, 0)
+    // Fatura importada: o total é o que veio nela. O que se repete e não veio fica à vista, mas não soma
+    const importada = linhas.some(l => l.origem === 'fatura')
+    const previsto = importada ? 0 : previstos.reduce((a, d) => a + d.valor, 0)
     const total = linhas.reduce((a, l) => a + Number(l.valor), 0) + previsto
-    if (total === 0) return []
+    if (total === 0 && previstos.length === 0) return []
     return [{
       chave: `f-${c.id}`, tipo: 'fatura', descricao: `Fatura ${c.nome}`, valor: total,
       vencimento: vencimentoFatura(c, competencia), pago: pagas.has(`${c.id}|${competencia}`),
-      cartao: c, competenciaFatura: competencia, linhas, previstoNaFatura: previsto, previstos,
+      cartao: c, competenciaFatura: competencia, linhas, previstoNaFatura: previsto, previstos, importada,
     }]
   })
 }

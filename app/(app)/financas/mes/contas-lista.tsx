@@ -126,6 +126,11 @@ export default function ContasLista({
               </li>
             ))}
             {/* Fixos e parcelas do cartão entram sozinhos; quando a compra é lançada ou importada, ela toma o lugar */}
+            {c.importada && (c.previstos ?? []).length > 0 && (
+              <li className="bg-amber-50/70 py-1.5 pl-12 pr-4 text-[11px] text-amber-900">
+                Não vieram na fatura importada · fora do total. Toque para mudar ou parar de repetir.
+              </li>
+            )}
             {(c.previstos ?? []).map(p => (
               <li key={`p-${p.despesa.id}`}>
                 <button type="button" onClick={() => onFixo(p.despesa)} className="flex w-full items-center gap-3 py-2 pl-12 pr-4 text-left hover:bg-secondary/60">
@@ -133,7 +138,7 @@ export default function ContasLista({
                     {p.descricao}
                     <span className="text-muted-foreground"> · {p.parcela ?? 'todo mês'}</span>
                   </span>
-                  <span className="w-24 text-right text-xs tabular-nums">{formatBRL(p.valor)}</span>
+                  <span className={`w-24 text-right text-xs tabular-nums ${c.importada ? 'text-muted-foreground line-through' : ''}`}>{formatBRL(p.valor)}</span>
                 </button>
               </li>
             ))}
