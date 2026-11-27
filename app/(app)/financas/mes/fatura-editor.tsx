@@ -15,7 +15,8 @@ interface Props {
   conta: Conta // tipo 'fatura'
   onTrocar: (l: Lancamento) => void // linha criada ou alterada
   onRemover: (ids: string[]) => void
-  onCadastroAlterado: () => void // nome/categoria de uma parcela ou fixo mudou: recarrega
+  onCadastro: (id: string, campos: Partial<Despesa>) => void // nome/categoria da parcela ou fixo, na hora
+  onCadastroAlterado: () => void // e depois recarrega do servidor
   onDetalhes: (l: Lancamento) => void // parcelas, "todo mês", essencial: a janela completa
   onFixo: (d: Despesa) => void
   onAlternarPago: () => void
@@ -52,7 +53,7 @@ function Editavel({ valor, onSalvar, className = '', ...resto }: {
 
 /** A fatura em tela cheia, como uma planilha: editar no lugar, ordenar, buscar, mover e apagar várias de uma vez. */
 export default function FaturaEditor({
-  familiaId, userId, conta, onTrocar, onRemover, onCadastroAlterado, onDetalhes, onFixo, onAlternarPago, onClose,
+  familiaId, userId, conta, onTrocar, onRemover, onCadastro, onCadastroAlterado, onDetalhes, onFixo, onAlternarPago, onClose,
 }: Props) {
   const supabase = createClient()
   const cartao = conta.cartao!
@@ -110,16 +111,22 @@ export default function FaturaEditor({
 
   async function salvar(l: Lancamento, campos: Partial<Lancamento>) {
     setErro(null)
-    onTrocar({ ...l, ...campos }) // na hora
-    const { error } = await supabase.from('fin_lancamentos').update(campos).eq('id', l.id)
-    if (error) { onTrocar(l); return setErro('Não foi possível salvar. Tente de novo.') }
     // Parcela ou fixo: nome e categoria vêm do cadastro, então a mudança vale lá também
-    if (l.despesa_id && (campos.descricao || campos.categoria)) {
-      await supabase.from('fin_despesas').update({
-        ...(campos.descricao ? { descricao: campos.descricao } : {}),
-        ...(campos.categoria ? { categoria: campos.categoria } : {}),
-        updated_at: new Date().toISOString(),
-      }).eq('id', l.despesa_id)
+    const cadastro = l.despesa_id && (campos.descricao || campos.categoria)
+      ? { ...(campos.descricao ? { descricao: campos.descricao } : {}), ...(campos.categoria ? { categoria: campos.categoria } : {}) }
+      : null
+    onTrocar({ ...l, ...campos }) // na hora
+    if (cadastro) onCadastro(l.despesa_id!, cadastro)
+    const { error } = await supabase.from('fin_lancamentos').update(campos).eq('id', l.id)
+    if (error) {
+      onTrocar(l)
+      if (cadastro) onCadastroAlterado()
+      return setErro(`Não foi possível salvar. (${error.message})`)
+    }
+    if (cadastro) {
+      const { error: e2 } = await supabase.from('fin_despesas')
+        .update({ ...cadastro, updated_at: new Date().toISOString() }).eq('id', l.despesa_id!)
+      if (e2) setErro(`A compra mudou, mas a conta que se repete não. (${e2.message})`)
       onCadastroAlterado()
     }
   }
@@ -146,7 +153,9 @@ export default function FaturaEditor({
     if (error) { lista.forEach(onTrocar); return setErro('Não foi possível salvar. Tente de novo.') }
     const ligadas = Array.from(new Set(lista.map(l => l.despesa_id).filter(Boolean))) as string[]
     if (ligadas.length > 0) {
-      await supabase.from('fin_despesas').update({ categoria, updated_at: new Date().toISOString() }).in('id', ligadas)
+      ligadas.forEach(id => onCadastro(id, { categoria }))
+      const { error: e2 } = await supabase.from('fin_despesas').update({ categoria, updated_at: new Date().toISOString() }).in('id', ligadas)
+      if (e2) setErro(`As compras mudaram, mas as contas que se repetem não. (${e2.message})`)
       onCadastroAlterado()
     }
   }

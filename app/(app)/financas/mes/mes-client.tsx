@@ -58,7 +58,7 @@ const hojeISODe = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 export default function MesClient({
-  familiaId, userId, competencia, ciclo, tetos: tetosIniciais, lancamentos: iniciais, cartoes, despesas, plano, renda, cartaoInicial,
+  familiaId, userId, competencia, ciclo, tetos: tetosIniciais, lancamentos: iniciais, cartoes, despesas: despesasIniciais, plano, renda, cartaoInicial,
   faturasPagas: faturasIniciais, faturaRetrasada: retrasadaInicial, atrasados: atrasadosIniciais,
   rendas, receitas: receitasIniciais, dizimoDesde, dizimos: dizimosIniciais, verAtrasos, planos, aportes: aportesIniciais,
 }: Props) {
@@ -83,6 +83,11 @@ export default function MesClient({
   useEffect(() => { setReceitas(receitasIniciais) }, [receitasIniciais])
   const [receitaAberta, setReceitaAberta] = useState<{ entrada: Entrada | null } | null>(null)
 
+  // Nome e categoria das parcelas e fixos vêm do cadastro: a mudança feita no mês aparece na hora
+  const [despesas, setDespesas] = useState(despesasIniciais)
+  useEffect(() => { setDespesas(despesasIniciais) }, [despesasIniciais])
+  const trocarDespesa = (id: string, campos: Partial<Despesa>) =>
+    setDespesas(prev => prev.map(d => (d.id === id ? { ...d, ...campos } : d)))
   const lancamentos = useMemo(() => brutos.map(l => espelharLancamento(l, despesas)), [brutos, despesas])
   const atrasados = useMemo(() => atrasadosBrutos.map(l => espelharLancamento(l, despesas)), [atrasadosBrutos, despesas])
   // Linhas de cartão de dois meses antes (fatura que vence no começo do ciclo): também se editam aqui
@@ -495,6 +500,7 @@ export default function MesClient({
             conta={f}
             onTrocar={trocarLancamento}
             onRemover={removerLancamentos}
+            onCadastro={trocarDespesa}
             onCadastroAlterado={refresh}
             onDetalhes={l => setEditando(l)}
             onFixo={d => setFixo({ despesa: d, parcela: f.previstos?.find(p => p.despesa.id === d.id)?.parcela ?? null })}
