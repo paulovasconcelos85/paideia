@@ -143,6 +143,10 @@ export default function AnaliseMes({ competencia, onClose }: Props) {
                 A IA lê os números acima, suas rendas, dívidas e planos, e monta um plano para sair das dívidas. Usa a chave configurada em Configurações.
               </p>
             </div>
+            <p className="-mb-2 text-xs text-muted-foreground">
+              Opcional. Só o que o app não sabe (uma dívida fora do app, um gasto extra, um bônus a caminho). Fica salvo para as próximas análises.
+              Família, metas e jeito de pensar vão no texto do conselheiro, em Ajustes.
+            </p>
             <textarea
               rows={3}
               value={contexto}
@@ -150,7 +154,7 @@ export default function AnaliseMes({ competencia, onClose }: Props) {
                 setContexto(e.target.value)
                 try { localStorage.setItem(CONTEXTO_KEY, e.target.value) } catch { /* ignorado */ }
               }}
-              placeholder="O que não está no app: dívidas e juros (ex.: R$ 8.000 no rotativo a 14% a.m.), atrasos, renda extra possível…"
+              placeholder="Ex.: R$ 8.000 no rotativo a 14% a.m.; conserto do carro este mês; bônus em março"
               className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
             />
             <button
