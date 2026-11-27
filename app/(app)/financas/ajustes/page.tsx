@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ChevronRight, CreditCard, Users, Wallet } from 'lucide-react'
+import { ChevronRight, CreditCard, Sparkles, Users, Wallet } from 'lucide-react'
 
 // O que se cadastra uma vez e quase não muda. O dia a dia fica na aba Mês.
 const ITENS = [
@@ -10,6 +10,10 @@ const ITENS = [
   {
     href: '/financas/gastos', icone: CreditCard, titulo: 'Cartões e contas que se repetem',
     texto: 'Os cartões (fechamento e vencimento) e a lista de tudo que se repete ou está parcelado. Também dá para mudar direto no Mês.',
+  },
+  {
+    href: '/financas/conselheiro', icone: Sparkles, titulo: 'Conselheiro (IA)',
+    texto: 'Como a IA deve pensar e aconselhar, e o que ela precisa saber de vocês.',
   },
   {
     href: '/financas/familia', icone: Users, titulo: 'Família',

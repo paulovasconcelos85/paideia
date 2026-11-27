@@ -11,7 +11,7 @@ const TABS = [
 ]
 
 // Telas de cadastro: ficam dentro de Ajustes, com caminho de volta em vez das abas
-const DE_AJUSTES = ['/financas/gastos', '/financas/rendas']
+const DE_AJUSTES = ['/financas/gastos', '/financas/rendas', '/financas/conselheiro']
 
 export default function FinancasTabs() {
   const pathname = usePathname()

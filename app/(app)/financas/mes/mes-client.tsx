@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
-  ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, FileUp, Loader2, MessageCircle, Plus, Share2, SlidersHorizontal,
+  ChevronDown, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, FileUp, Loader2, MessageCircle, Plus, Share2, SlidersHorizontal, Sparkles,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import {
@@ -18,6 +18,7 @@ import ContasLista from './contas-lista'
 import ContaSheet from './conta-sheet'
 import FixoSheet from './fixo-sheet'
 import FaturaEditor from './fatura-editor'
+import AnaliseMes from './analise-mes'
 import DizimoSheet from './dizimo-sheet'
 import Entradas, { montarEntradas, type Entrada } from './entradas'
 import ReceitaSheet from './receita-sheet'
@@ -111,6 +112,7 @@ export default function MesClient({
   const [sheet, setSheet] = useState<'gasto' | 'fatura' | 'tetos' | null>(null)
   const [fixo, setFixo] = useState<{ despesa: Despesa; parcela: string | null } | null>(null)
   const [compartilhando, setCompartilhando] = useState(false)
+  const [analisando, setAnalisando] = useState(false)
   const [editando, setEditando] = useState<Lancamento | null>(null)
   const [contaAberta, setContaAberta] = useState<Conta | null>(null)
   const [dizimoAberto, setDizimoAberto] = useState<Conta | null>(null)
@@ -359,6 +361,13 @@ export default function MesClient({
             <p className={`text-sm font-semibold tabular-nums ${vencido > 0 ? 'text-red-600' : 'text-muted-foreground'}`}>{formatBRL(vencido)}</p>
           </div>
         </div>
+        <button
+          type="button"
+          onClick={() => setAnalisando(true)}
+          className="flex w-full items-center justify-center gap-1.5 border-t border-border pt-3 text-sm font-medium text-primary hover:underline"
+        >
+          <Sparkles className="h-4 w-4" /> Analisar o mês: o que mudou, previsão e conselho
+        </button>
       </div>
 
       {/* O que dá para fazer no mês */}
@@ -509,6 +518,7 @@ export default function MesClient({
           />
         )
       })()}
+      {analisando && <AnaliseMes competencia={competencia} onClose={() => setAnalisando(false)} />}
       {(sheet === 'gasto' || editando) && (
         <LancamentoSheet
           familiaId={familiaId}

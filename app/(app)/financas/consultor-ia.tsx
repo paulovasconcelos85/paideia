@@ -15,7 +15,7 @@ function negrito(linha: string) {
   )
 }
 
-function Analise({ texto }: { texto: string }) {
+export function Analise({ texto }: { texto: string }) {
   const blocos: React.ReactNode[] = []
   let lista: string[] = []
 
