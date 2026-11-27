@@ -17,6 +17,7 @@ import LancamentoSheet from '../_components/lancamento-sheet'
 import ContasLista from './contas-lista'
 import ContaSheet from './conta-sheet'
 import FixoSheet from './fixo-sheet'
+import FaturaEditor from './fatura-editor'
 import DizimoSheet from './dizimo-sheet'
 import Entradas, { montarEntradas, type Entrada } from './entradas'
 import ReceitaSheet from './receita-sheet'
@@ -84,7 +85,10 @@ export default function MesClient({
 
   const lancamentos = useMemo(() => brutos.map(l => espelharLancamento(l, despesas)), [brutos, despesas])
   const atrasados = useMemo(() => atrasadosBrutos.map(l => espelharLancamento(l, despesas)), [atrasadosBrutos, despesas])
-  const faturaRetrasada = useMemo(() => retrasadaInicial.map(l => espelharLancamento(l, despesas)), [retrasadaInicial, despesas])
+  // Linhas de cartão de dois meses antes (fatura que vence no começo do ciclo): também se editam aqui
+  const [retrasadaBruta, setRetrasada] = useState(retrasadaInicial)
+  useEffect(() => { setRetrasada(retrasadaInicial) }, [retrasadaInicial])
+  const faturaRetrasada = useMemo(() => retrasadaBruta.map(l => espelharLancamento(l, despesas)), [retrasadaBruta, despesas])
   // O ciclo traz os lançamentos do mês e do anterior; os gastos por categoria olham só o mês
   const mesAnterior = mesVizinho(competencia, -1) + '-01'
   const doCiclo = (l: Lancamento) => [competencia, mesAnterior].includes(l.competencia.slice(0, 10))
@@ -96,7 +100,7 @@ export default function MesClient({
   const periodo = `${formatDiaMes(ciclo.inicio)} a ${formatDiaMes(hojeISODe(vespera))}`
 
   const [ocupadas, setOcupadas] = useState<Set<string>>(new Set())
-  const [abertas, setAbertas] = useState<Set<string>>(new Set(cartaoInicial ? [`f-${cartaoInicial}`] : []))
+  const [faturaAberta, setFaturaAberta] = useState<string | null>(cartaoInicial ? `f-${cartaoInicial}` : null)
   const [verCategorias, setVerCategorias] = useState(false)
   const [catAberta, setCatAberta] = useState<string | null>(null)
   const [sheet, setSheet] = useState<'gasto' | 'fatura' | 'tetos' | null>(null)
@@ -137,6 +141,15 @@ export default function MesClient({
     const t = (x: Lancamento) => (x.id === l.id ? l : x)
     setLancamentos(prev => (prev.some(x => x.id === l.id) ? prev.map(t) : doCiclo(l) ? [l, ...prev] : prev))
     setAtrasados(prev => prev.map(t))
+    const retrasado = mesVizinho(competencia, -2) + '-01'
+    setRetrasada(prev => (prev.some(x => x.id === l.id) ? prev.map(t) : l.competencia.slice(0, 10) === retrasado ? [l, ...prev] : prev))
+  }
+
+  function removerLancamentos(ids: string[]) {
+    const fora = (x: Lancamento) => !ids.includes(x.id)
+    setLancamentos(prev => prev.filter(fora))
+    setAtrasados(prev => prev.filter(fora))
+    setRetrasada(prev => prev.filter(fora))
   }
 
   /** Conta do cadastro sem registro no mês: cria o registro (com valor e situação escolhidos). */
@@ -273,14 +286,6 @@ export default function MesClient({
     else if (c.tipo === 'conta') setContaAberta(c)
   }
 
-  function alternarFatura(chave: string) {
-    setAbertas(prev => {
-      const n = new Set(prev)
-      if (n.has(chave)) n.delete(chave)
-      else n.add(chave)
-      return n
-    })
-  }
 
   // ── Gastos por categoria (o que foi consumido no mês, inclusive no cartão)
 
@@ -400,19 +405,16 @@ export default function MesClient({
         contas={contas}
         hoje={hoje}
         ocupadas={ocupadas}
-        abertas={abertas}
         pausadas={pausadas}
         onAlternar={alternar}
         onValor={mudarValor}
         onAbrir={abrir}
-        onExpandir={alternarFatura}
-        onLinha={l => setEditando(l)}
-        onFixo={d => setFixo({ despesa: d, parcela: contas.flatMap(c => c.previstos ?? []).find(p => p.despesa.id === d.id)?.parcela ?? null })}
+        onFatura={c => setFaturaAberta(c.chave)}
         onRetomar={retomar}
         onNova={() => setSheet('gasto')}
       />
       <p className="px-1 text-xs text-muted-foreground">
-        Toque no círculo para marcar como pago, no valor para mudar e no nome para os detalhes. Fatura: toque para ver as compras.
+        Toque no círculo para marcar como pago, no valor para mudar e no nome para os detalhes. Fatura: toque para abrir e editar as compras.
       </p>
 
       {/* Gastos por categoria: recolhido, para quem quer olhar onde o dinheiro foi */}
@@ -483,6 +485,24 @@ export default function MesClient({
         )}
       </div>
 
+      {(() => {
+        const f = faturaAberta ? contas.find(c => c.chave === faturaAberta && c.tipo === 'fatura') : null
+        if (!f) return null
+        return (
+          <FaturaEditor
+            familiaId={familiaId}
+            userId={userId}
+            conta={f}
+            onTrocar={trocarLancamento}
+            onRemover={removerLancamentos}
+            onCadastroAlterado={refresh}
+            onDetalhes={l => setEditando(l)}
+            onFixo={d => setFixo({ despesa: d, parcela: f.previstos?.find(p => p.despesa.id === d.id)?.parcela ?? null })}
+            onAlternarPago={() => alternar(f)}
+            onClose={() => setFaturaAberta(null)}
+          />
+        )
+      })()}
       {(sheet === 'gasto' || editando) && (
         <LancamentoSheet
           familiaId={familiaId}
@@ -493,8 +513,7 @@ export default function MesClient({
           lancamento={editando}
           onSaved={aoSalvarGasto}
           onDeleted={id => {
-            setLancamentos(prev => prev.filter(l => l.id !== id))
-            setAtrasados(prev => prev.filter(l => l.id !== id))
+            removerLancamentos([id])
             setEditando(null)
             refresh()
           }}

@@ -1,22 +1,19 @@
 'use client'
 
 import { useState } from 'react'
-import { CheckCircle2, ChevronDown, Circle, CreditCard, Loader2, PauseCircle, PiggyBank, Plus } from 'lucide-react'
-import { formatBRL, nomeMes, parseBRL, type Despesa, type Lancamento } from '@/lib/financas'
+import { CheckCircle2, ChevronDown, ChevronRight, Circle, CreditCard, Loader2, PauseCircle, PiggyBank, Plus } from 'lucide-react'
+import { formatBRL, nomeMes, parseBRL, type Despesa } from '@/lib/financas'
 import type { Conta } from '@/lib/contas'
 
 interface Props {
   contas: Conta[]
   hoje: string
   ocupadas: Set<string>
-  abertas: Set<string> // faturas expandidas
   pausadas: Despesa[]
   onAlternar: (c: Conta) => void // pago ↔ a pagar
   onValor: (c: Conta, valor: number) => void
   onAbrir: (c: Conta) => void
-  onExpandir: (chave: string) => void
-  onLinha: (l: Lancamento) => void
-  onFixo: (d: Despesa) => void // fixo ou parcela do cartão que ainda não veio na fatura
+  onFatura: (c: Conta) => void // abre a fatura em tela cheia
   onRetomar: (d: Despesa) => void
   onNova: () => void
 }
@@ -25,7 +22,7 @@ const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 
 /** A planilha do mês: uma linha por conta, valor em vermelho (a pagar) ou verde (pago). */
 export default function ContasLista({
-  contas, hoje, ocupadas, abertas, pausadas, onAlternar, onValor, onAbrir, onExpandir, onLinha, onFixo, onRetomar, onNova,
+  contas, hoje, ocupadas, pausadas, onAlternar, onValor, onAbrir, onFatura, onRetomar, onNova,
 }: Props) {
   const [editando, setEditando] = useState<{ chave: string; texto: string } | null>(null)
   const [verPausadas, setVerPausadas] = useState(false)
@@ -42,7 +39,6 @@ export default function ContasLista({
     const vencida = !c.pago && !!c.vencimento && c.vencimento < hoje
     const dizimo = c.tipo === 'dizimo'
     const fatura = c.tipo === 'fatura'
-    const aberta = abertas.has(c.chave)
     const Icone = ocupada ? Loader2 : c.pago ? CheckCircle2 : Circle
     const corValor = c.pago ? 'text-green-700' : 'text-red-600'
     const emEdicao = editando?.chave === c.chave
@@ -62,7 +58,7 @@ export default function ContasLista({
 
           <button
             type="button"
-            onClick={() => (fatura ? onExpandir(c.chave) : onAbrir(c))}
+            onClick={() => (fatura ? onFatura(c) : onAbrir(c))}
             className="min-w-0 flex-1 py-2.5 text-left"
           >
             <p className={`flex items-center gap-1.5 text-sm ${c.pago ? 'text-muted-foreground' : 'font-medium'}`}>
@@ -73,7 +69,7 @@ export default function ContasLista({
                 {dizimo && c.atrasada && c.competenciaDizimo ? ` de ${nomeMes(c.competenciaDizimo).split(' ')[0].toLowerCase()}` : ''}
               </span>
               {c.parcela && <span className="flex-shrink-0 rounded bg-secondary px-1.5 text-[11px] font-normal text-muted-foreground">{c.parcela}</span>}
-              {fatura && <ChevronDown className={`h-3.5 w-3.5 flex-shrink-0 text-muted-foreground transition-transform ${aberta ? 'rotate-180' : ''}`} />}
+              {fatura && <ChevronRight className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />}
             </p>
             <p className="text-xs text-muted-foreground">
               {dizimo
@@ -102,7 +98,7 @@ export default function ContasLista({
           ) : (
             <button
               type="button"
-              onClick={() => (c.tipo === 'conta' || c.tipo === 'aporte' ? setEditando({ chave: c.chave, texto: c.valor.toFixed(2).replace('.', ',') }) : fatura ? onExpandir(c.chave) : onAbrir(c))}
+              onClick={() => (c.tipo === 'conta' || c.tipo === 'aporte' ? setEditando({ chave: c.chave, texto: c.valor.toFixed(2).replace('.', ',') }) : fatura ? onFatura(c) : onAbrir(c))}
               title={c.tipo === 'conta' || c.tipo === 'aporte' ? 'Tocar para mudar o valor' : undefined}
               className={`py-3 pl-2 pr-4 text-right text-sm tabular-nums ${corValor} ${vencida ? 'font-bold' : 'font-semibold'}`}
             >
@@ -111,39 +107,6 @@ export default function ContasLista({
           )}
         </div>
 
-        {fatura && aberta && (
-          <ul className="max-h-72 divide-y divide-border overflow-y-auto overscroll-contain border-t border-border bg-secondary/30">
-            {(c.linhas ?? []).map(l => (
-              <li key={l.id}>
-                <button type="button" onClick={() => onLinha(l)} className="flex w-full items-center gap-3 py-2 pl-12 pr-4 text-left hover:bg-secondary/60">
-                  <span className="min-w-0 flex-1 truncate text-xs">
-                    {l.descricao}
-                    {l.parcelas_total ? <span className="text-muted-foreground"> · {l.parcela_atual}/{l.parcelas_total}</span> : null}
-                  </span>
-                  <span className="text-xs text-muted-foreground">{diaMes(l.data)}</span>
-                  <span className={`w-24 text-right text-xs tabular-nums ${Number(l.valor) < 0 ? 'text-green-700' : ''}`}>{formatBRL(Number(l.valor))}</span>
-                </button>
-              </li>
-            ))}
-            {/* Fixos e parcelas do cartão entram sozinhos; quando a compra é lançada ou importada, ela toma o lugar */}
-            {c.importada && (c.previstos ?? []).length > 0 && (
-              <li className="bg-amber-50/70 py-1.5 pl-12 pr-4 text-[11px] text-amber-900">
-                Não vieram na fatura importada · fora do total. Toque para mudar ou parar de repetir.
-              </li>
-            )}
-            {(c.previstos ?? []).map(p => (
-              <li key={`p-${p.despesa.id}`}>
-                <button type="button" onClick={() => onFixo(p.despesa)} className="flex w-full items-center gap-3 py-2 pl-12 pr-4 text-left hover:bg-secondary/60">
-                  <span className="min-w-0 flex-1 truncate text-xs">
-                    {p.descricao}
-                    <span className="text-muted-foreground"> · {p.parcela ?? 'todo mês'}</span>
-                  </span>
-                  <span className={`w-24 text-right text-xs tabular-nums ${c.importada ? 'text-muted-foreground line-through' : ''}`}>{formatBRL(p.valor)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
       </li>
     )
   }
