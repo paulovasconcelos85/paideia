@@ -100,7 +100,7 @@ export default function ContasLista({
               type="button"
               onClick={() => (c.tipo === 'conta' || c.tipo === 'aporte' ? setEditando({ chave: c.chave, texto: c.valor.toFixed(2).replace('.', ',') }) : fatura ? onFatura(c) : onAbrir(c))}
               title={c.tipo === 'conta' || c.tipo === 'aporte' ? 'Tocar para mudar o valor' : undefined}
-              className={`py-3 pl-2 pr-4 text-right text-sm tabular-nums ${corValor} ${vencida ? 'font-bold' : 'font-semibold'}`}
+              className={`py-3 pl-2 pr-4 text-right text-sm tabular-nums ${corValor} ${vencida ? 'font-bold' : 'font-semibold'} ${c.pago ? 'line-through' : ''}`}
             >
               {formatBRL(c.valor)}
             </button>

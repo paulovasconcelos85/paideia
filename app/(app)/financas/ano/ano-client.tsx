@@ -53,7 +53,7 @@ export default function AnoClient({ ano, familiaId, userId, lancamentos: brutos,
   const supabase = createClient()
   const [, startTransition] = useTransition()
   const hoje = hojeISO()
-  const mesAtual = mesDoCicloAtual(rendas, hoje)
+  const mesAtual = mesDoCicloAtual(rendas, hoje, receitas)
   const dia = diaDoSalario(rendas)
 
   // Marcações feitas aqui valem na hora; somem quando os dados novos chegam do servidor

@@ -1,7 +1,7 @@
 import { createClient, getUser } from '@/lib/supabase/server'
 import { obterFamilia } from '@/lib/familia'
 import {
-  cicloDoMes, mesDoCicloAtual, planoPrincipal, rendaMensal, somarMeses,
+  cicloDoMes, hojeISO, mesDoCicloAtual, planoPrincipal, rendaMensal, somarMeses,
   type Aporte, type Cartao, type Despesa, type DizimoDevolvido, type FaturaPaga, type Lancamento, type Plano, type Receita, type Renda,
 } from '@/lib/financas'
 import MesClient from './mes-client'
@@ -12,8 +12,13 @@ export default async function MesPage(props: { searchParams: Promise<{ mes?: str
   const [user, familiaId] = await Promise.all([getUser(), obterFamilia(supabase)])
 
   // O dia do salário define o ciclo: depois dele, a aba já abre no mês que ele paga
-  const { data: rendas } = await supabase.from('fin_rendas').select('*').eq('familia_id', familiaId)
-  const cicloAtual = mesDoCicloAtual((rendas ?? []) as Renda[])
+  // (ou o salário do mês seguinte já registrado como recebido)
+  const [{ data: rendas }, { data: salarios }] = await Promise.all([
+    supabase.from('fin_rendas').select('*').eq('familia_id', familiaId),
+    supabase.from('fin_receitas').select('tipo, data, competencia').eq('familia_id', familiaId).eq('tipo', 'salario')
+      .gte('competencia', `${hojeISO().slice(0, 7)}-01`),
+  ])
+  const cicloAtual = mesDoCicloAtual((rendas ?? []) as Renda[], hojeISO(), (salarios ?? []) as Receita[])
   const competencia = /^\d{4}-\d{2}$/.test(searchParams.mes ?? '') ? `${searchParams.mes}-01` : cicloAtual
 
   const anterior = somarMeses(competencia, -1)

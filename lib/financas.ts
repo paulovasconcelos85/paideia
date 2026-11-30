@@ -576,11 +576,18 @@ export function cicloDoMes(rendas: Renda[], mes: string): Ciclo {
   return { mes, inicio: diaNoMes(somarMeses(mes, -1), dia), fim: diaNoMes(mes, dia), dia }
 }
 
-/** O ciclo em que hoje está: depois do salário, já é o mês seguinte. */
-export function mesDoCicloAtual(rendas: Renda[], hoje = hojeISO()): string {
+/**
+ * O ciclo em que hoje está: depois do salário, já é o mês seguinte.
+ * Salário que já caiu e paga um mês à frente (adiantado, ou sem dia cadastrado na renda) também vira o ciclo.
+ */
+export function mesDoCicloAtual(rendas: Renda[], hoje = hojeISO(), receitas: Pick<Receita, 'tipo' | 'data' | 'competencia'>[] = []): string {
   const mes = `${hoje.slice(0, 7)}-01`
   const dia = diaDoSalario(rendas)
-  return dia && hoje >= diaNoMes(mes, dia) ? somarMeses(mes, 1) : mes
+  const pelaRenda = dia && hoje >= diaNoMes(mes, dia) ? somarMeses(mes, 1) : mes
+  return receitas
+    .filter(r => r.tipo === 'salario' && r.data <= hoje)
+    .map(r => r.competencia.slice(0, 10))
+    .reduce((a, c) => (c > a && c <= somarMeses(mes, 1) ? c : a), pelaRenda)
 }
 
 const conta = (r: Pick<Receita, 'tipo'>) => r.tipo !== 'saldo'
